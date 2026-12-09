@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlfs"
+version = "0.1.0"
+description = "Classical machine learning algorithms implemented from scratch in NumPy"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+# scikit-learn is a test-time reference only; it is never imported by mlfs/.
+test = ["pytest>=7", "scikit-learn>=1.3"]
+experiments = ["matplotlib>=3.7"]
+
+[tool.setuptools.packages.find]
+include = ["mlfs*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
