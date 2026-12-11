@@ -76,7 +76,7 @@ behaviour.
 
 ### Dependencies
 
-NumPy only. No other `mlfs` module.
+NumPy, and `mlfs.core.numerics.cho_solve` for Newton's triangular solves.
 
 ## Tests
 
@@ -171,8 +171,8 @@ roughly doubles each step.
   at `mu = ridge`, and on failure sets `mu = max(2·mu, 1e-10·scale)`, where
   `scale` is the largest diagonal entry of H (at least 1). Cholesky exists
   exactly when the matrix is positive definite, so it doubles as the test. It
-  then solves with two triangular systems: `L y = −g`, then `Lᵀ d = y`. No
-  explicit inverse is ever formed.
+  then solves with two triangular systems, `L y = −g` then `Lᵀ d = y`, via
+  `numerics.cho_solve`. No explicit inverse is ever formed.
 - **Stopping: the Newton decrement** λ² = −gᵀd = gᵀH⁻¹g. Half of it estimates
   how far above the minimum you are, measured in the problem's own
   curvature, so it is a better stopping test than ‖g‖. The run stops when
@@ -188,7 +188,9 @@ price of noise.
 
 ### Changes from the design
 
-None: this design doc was written after the code, to backfill the convention.
+None at first: this design doc was written after the code, to backfill the
+convention. Later, `_direction` switched from two `np.linalg.solve` calls to
+the shared `numerics.cho_solve` (see [numerics.md](numerics.md)).
 
 One caution for callers: `logistic()` in `tests/test_optim.py` accepts `idx`
 but ignores it. That is fine for Newton, but SGD on it would quietly use the
