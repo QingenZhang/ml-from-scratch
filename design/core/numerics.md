@@ -37,6 +37,106 @@ def cho_solve(L, b) -> np.ndarray                       # solve A x = b given L
 def cholesky_solve(A, b, jitter=0.0) -> np.ndarray      # factor, then solve
 ```
 
+### Class and function reference
+
+The file has no classes. Functions, in two groups:
+
+#### `logsumexp(a, axis=None, keepdims=False)`
+
+Computes `log(Σ exp(a))` without overflow, by factoring out the maximum.
+Used for log-likelihoods of mixtures and normalising constants.
+
+- **Arguments:** `a`, an array; `axis`, the axis or axes to sum over
+  (`None` for all); `keepdims`, keep the summed axes as size 1.
+- **Returns:** a float for a full reduction without `keepdims`, otherwise an array shaped as
+  `np.sum` would shape it. `-inf` where every entry is `-inf`.
+- **Raises:** nothing.
+
+#### `sigmoid(z)`
+
+The logistic function `1 / (1 + e^{−z})`, computed so `exp` never
+overflows. Turns a logit into a probability.
+
+- **Arguments:** `z`, a number or array.
+- **Returns:** an array of the same shape, in [0, 1].
+- **Raises:** nothing; `±inf` give 1 and 0.
+
+#### `log_sigmoid(z)`
+
+`log σ(z) = −log(1 + e^{−z})`, accurate in both tails where
+`log(sigmoid(z))` gives `-inf` or 0. For stable logistic losses.
+
+- **Arguments:** `z`, a number or array.
+- **Returns:** an array of the same shape, all ≤ 0.
+- **Raises:** nothing.
+
+#### `softmax(z, axis=-1)`
+
+Turns a vector of logits into probabilities, `exp(z) / Σ exp(z)`,
+subtracting the max first so it never overflows.
+
+- **Arguments:** `z`, an array of logits; `axis`, the axis that sums to 1
+  (classes, by default the last).
+- **Returns:** an array of the same shape whose slices along `axis` sum to 1.
+- **Raises:** nothing.
+
+#### `log_softmax(z, axis=-1)`
+
+`z − logsumexp(z)`: log-probabilities from logits. Use it for
+cross-entropy, where it keeps tiny probabilities that `log(softmax(z))`
+would round to `-inf`.
+
+- **Arguments:** as for `softmax`.
+- **Returns:** an array of the same shape, all ≤ 0.
+- **Raises:** nothing.
+
+#### `cholesky(A, jitter=0.0)`
+
+Factorises a symmetric positive definite matrix as `A = L Lᵀ` with `L`
+lower triangular. The first step of every solve below; also a test for
+positive definiteness.
+
+- **Arguments:** `A`, a square `(n, n)` matrix; `jitter`, a value added to
+  the diagonal first, to rescue matrices that are only PSD up to round-off.
+- **Returns:** `L`, `(n, n)`, lower triangular.
+- **Raises:** `ValueError` if `A` is not square; `np.linalg.LinAlgError` if
+  `A + jitter·I` is not positive definite.
+
+#### `solve_triangular(T, b, lower=True)`
+
+Solves `T x = b` for a triangular `T` by substitution, one row at a time,
+in O(n²) per right-hand side.
+
+- **Arguments:** `T`, `(n, n)` triangular; `b`, `(n,)` or `(n, k)`;
+  `lower`, `True` for lower triangular (forward substitution), `False` for
+  upper (back substitution).
+- **Returns:** `x`, with the shape of `b`.
+- **Raises:** `ValueError` if the shapes do not match.
+
+#### `cho_solve(L, b)`
+
+Solves `A x = b` when you already have the Cholesky factor `L` of `A`: a
+forward solve with `L`, then a back solve with `Lᵀ`. Reuse one `L` for many
+right-hand sides.
+
+- **Arguments:** `L`, the factor from `cholesky`; `b`, `(n,)` or `(n, k)`.
+- **Returns:** `x`, with the shape of `b`.
+- **Raises:** `ValueError` if the shapes do not match.
+
+#### `cholesky_solve(A, b, jitter=0.0)`
+
+One-shot solve of the symmetric positive definite system
+`(A + jitter·I) x = b`: `cholesky` followed by `cho_solve`. The replacement
+for `inv(A) @ b`.
+
+- **Arguments:** as for `cholesky` and `cho_solve`.
+- **Returns:** `x`, with the shape of `b`.
+- **Raises:** as `cholesky`.
+
+#### Internal helpers
+
+None.
+
 ### Classes and data structures
 
 None: plain functions on arrays.

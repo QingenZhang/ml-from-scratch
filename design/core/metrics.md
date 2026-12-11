@@ -26,6 +26,62 @@ def mean_squared_error(y_true, y_pred) -> float
 def r2_score(y_true, y_pred) -> float
 ```
 
+### Class and function reference
+
+The file has no classes.
+
+#### `accuracy_score(y_true, y_pred)`
+
+The fraction of predicted labels that equal the true labels. The headline
+score for classifiers.
+
+- **Arguments:** `y_true`, `y_pred`, 1-d arrays of labels of any type, the
+  same length.
+- **Returns:** a float in [0, 1].
+- **Raises:** `ValueError` for empty, 2-d or different-length inputs.
+
+#### `log_loss(y_true, proba, eps=1e-15)`
+
+Mean negative log-likelihood (cross-entropy) of the true labels under the
+predicted probabilities. Rewards calibrated probabilities, not just right
+answers.
+
+- **Arguments:** `y_true`, integer class labels; `proba`, either a 1-d
+  array of P(class 1) for binary labels in {0, 1}, or an `(n, K)` array of
+  class probabilities for labels in `0..K−1`; `eps`, the clip applied to
+  probabilities so a confident wrong answer costs about 34.5 instead of
+  infinity.
+- **Returns:** a float ≥ 0, in nats.
+- **Raises:** `ValueError` for mismatched lengths, a `proba` with more than
+  2 dimensions, or labels that are not integers in range.
+
+#### `mean_squared_error(y_true, y_pred)`
+
+The mean of the squared residuals. The training loss of least squares and
+the basic regression score.
+
+- **Arguments:** `y_true`, `y_pred`, 1-d numeric arrays of the same length.
+- **Returns:** a float ≥ 0.
+- **Raises:** `ValueError` for empty, 2-d or different-length inputs.
+
+#### `r2_score(y_true, y_pred)`
+
+The coefficient of determination, `1 − SS_res / SS_tot`: the fraction of
+the variance in `y_true` the predictions explain, compared with always
+predicting the mean.
+
+- **Arguments:** as for `mean_squared_error`.
+- **Returns:** a float ≤ 1; 1 is perfect, 0 is no better than the mean, and
+  negative is worse. For a constant `y_true`, 1.0 if the prediction is
+  perfect, else 0.0.
+- **Raises:** as `mean_squared_error`.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_check_pair(y_true, y_pred)` | Converts both to arrays and raises `ValueError` unless `y_true` is 1-d, non-empty and as long as `y_pred` |
+
 ### Classes and data structures
 
 None: plain functions returning Python floats.

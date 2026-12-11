@@ -38,6 +38,70 @@ The kernels, with `d` features:
 These are scikit-learn's parameterisations and defaults, so results can be
 compared with `sklearn.metrics.pairwise` directly.
 
+### Class and function reference
+
+The file has no classes.
+
+#### `squared_distances(X, Y=None)`
+
+All pairwise squared Euclidean distances `‖xᵢ − yⱼ‖²`, computed with one
+matrix product. The building block of the RBF kernel; also suits k-means.
+
+- **Arguments:** `X`, `(n, d)`; `Y`, `(m, d)`, or `None` for `Y = X`.
+- **Returns:** `(n, m)`, never negative. When `Y` is `None`: exactly
+  symmetric with an exactly zero diagonal.
+- **Raises:** `ValueError` for non-2-d inputs or different feature counts.
+
+#### `linear_kernel(X, Y=None)`
+
+The plain dot product `k(x, y) = x·y`. Gives back the linear model inside
+any kernel method.
+
+- **Arguments:** as for `squared_distances`.
+- **Returns:** the `(n, m)` Gram matrix `X @ Y.T`.
+- **Raises:** as `squared_distances`.
+
+#### `polynomial_kernel(X, Y=None, degree=3, gamma=None, coef0=1.0)`
+
+`k(x, y) = (γ x·y + c)^p`: an inner product over all products of up to
+`degree` features (with `coef0 > 0`), without building them.
+
+- **Arguments:** `X`, `Y` as above; `degree`, a positive integer;
+  `gamma`, positive, defaulting to `1/d`; `coef0`, the constant `c`.
+- **Returns:** the `(n, m)` Gram matrix.
+- **Raises:** `ValueError` for a bad `degree` or `gamma`, or bad shapes.
+
+#### `rbf_kernel(X, Y=None, gamma=None)`
+
+The Gaussian kernel `k(x, y) = exp(−γ ‖x − y‖²)`: 1 for identical points,
+decaying with distance. Large `gamma` is local, small is smooth.
+
+- **Arguments:** `X`, `Y` as above; `gamma`, positive, defaulting to `1/d`.
+- **Returns:** the `(n, m)` Gram matrix, entries in (0, 1]; an exact unit
+  diagonal when `Y` is `None`.
+- **Raises:** `ValueError` for a bad `gamma` or bad shapes.
+
+#### `make_kernel(kernel="rbf", **params)`
+
+Turns a kernel name (or your own kernel function) plus its parameters into
+one function `k(X, Y=None)`, so a model can store a single kernel object.
+
+- **Arguments:** `kernel`, `"linear"`, `"poly"`, `"polynomial"`, `"rbf"`,
+  or a callable `f(X, Y, **params)`; `params`, keyword arguments for it,
+  such as `gamma=0.5`.
+- **Returns:** a function `k(X, Y=None)`, with a `params` attribute holding
+  the bound parameters and the kernel's `__name__`.
+- **Raises:** `ValueError` for an unknown name. An unknown parameter raises
+  `TypeError` when `k` is first called.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_check_XY(X, Y)` | Converts to float arrays, substitutes `Y = X` when `Y` is `None`, and raises `ValueError` for non-2-d inputs or different feature counts |
+| `_gamma(gamma, X)` | Returns `gamma`, or `1/d` if it is `None`; raises `ValueError` if it is not positive |
+| `_KERNELS` | Dict from kernel name to function, used by `make_kernel` |
+
 ### Classes and data structures
 
 None. `make_kernel` returns a closure `k(X, Y=None)`.
