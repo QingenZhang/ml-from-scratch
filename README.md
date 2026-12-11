@@ -38,6 +38,9 @@ pytest
 
 ## Modules
 
+The full plan, schedule and per-module checklist live in
+[`BUILD_PLAN.md`](BUILD_PLAN.md), which is the tracker for Phase 1.
+
 | # | Module | Status | Figure | What broke |
 |---|---|---|---|---|
 | 0 | Shared utilities (`core`) | gradcheck, optim done; metrics, splits, kernels to do | | |
