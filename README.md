@@ -21,6 +21,7 @@ pytest
 | `mlfs/<module>/` | one package per module (table below) |
 | `tests/` | one test file per implementation file |
 | `notes/` | one derivation per module |
+| `design/` | one design doc per implementation file, written before the code, with a code walkthrough added after ([convention](design/README.md)) |
 | `experiments/` | one script and one figure per module |
 
 ## Shared utilities
