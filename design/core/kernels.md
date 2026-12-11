@@ -1,6 +1,6 @@
 # `mlfs/core/kernels.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 0, shared utilities
 Used by: module 4 (kernel ridge, kernel SVM by SMO), module 8 (kernel PCA),
 the Gaussian-process stretch item; `squared_distances` also suits k-means
@@ -74,4 +74,72 @@ shapes, names and parameters raise.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `_check_XY` and `_gamma`
+
+`_check_XY` converts to float arrays, substitutes `Y = X` when `Y` is
+`None`, and raises `ValueError` for non-2-d inputs or mismatched feature
+counts. Requiring 2-d is deliberate: a single sample must be passed as
+`(1, d)`, so there is never doubt whether a 1-d array is one sample or one
+feature. `_gamma` applies the `1/d` default (scikit-learn's), which keeps
+`gamma · x·y` or `gamma · ‖x − y‖²` roughly O(1) for standardised features
+whatever the dimension, and rejects non-positive values.
+
+### `squared_distances`: the expansion trick
+
+```python
+x_sq = np.sum(X**2, axis=1)[:, None]     # (n, 1)
+y_sq = np.sum(Y**2, axis=1)[None, :]     # (1, m)
+D = x_sq + y_sq - 2.0 * (X @ Y.T)        # (n, m) by broadcasting
+```
+
+- `‖x − y‖² = ‖x‖² + ‖y‖² − 2 x·y`. The cross term for all pairs is one
+  matrix product `X @ Y.T`, and the two norm vectors broadcast into an
+  `(n, m)` grid. The direct route, `X[:, None, :] − Y[None, :, :]`, builds
+  an `(n, m, d)` array: d times the memory, and much slower.
+- **Cancellation.** For two nearby points far from the origin the formula
+  subtracts large, nearly equal numbers, and the result can come out
+  slightly negative. `np.maximum(D, 0.0, out=D)` clips those in place. A
+  negative squared distance would make an RBF entry exceed 1 and break
+  positive semi-definiteness.
+- **Self-distances.** When `Y is None`, the diagonal is set to exactly 0
+  (round-off can leave values like 1e-12), and `D` is replaced by
+  `(D + Dᵀ)/2`. `X @ X.T` is symmetric in exact arithmetic but can differ
+  in the last bit across the diagonal, and an asymmetric Gram matrix upsets
+  later Cholesky and eigenvalue routines. The test uses data offset by 1e4
+  to provoke exactly this.
+- `y_sq = x_sq.T` reuses the row norms in the self case.
+
+### `linear_kernel` and `polynomial_kernel`
+
+`linear_kernel` is `X @ Y.T`. `polynomial_kernel` is
+`(gamma · X @ Y.T + coef0) ** degree`, elementwise. With `coef0 > 0` it
+contains every monomial of the features up to `degree`; with `coef0 = 0`
+only those of exactly `degree`. `degree` is checked to be a positive
+integer and then cast with `int()` so `2.0` behaves like `2`.
+
+### `rbf_kernel`
+
+`np.exp(−gamma · squared_distances(X, Y))`. Because the distances are
+clipped at 0 and the self-diagonal is exactly 0, every entry is in (0, 1]
+and the self Gram matrix has an exact unit diagonal (`exp(0) = 1`).
+Large `gamma` makes the kernel local (each point only sees close
+neighbours); small `gamma` makes it nearly constant. `X` is validated
+before `gamma` is computed so the default `1/d` uses the right `d`.
+
+### `make_kernel`
+
+Looks the name up in `_KERNELS` (or takes a callable as-is) and returns a
+closure `k(X, Y=None)` that calls it with `params` bound, so module 4's
+models can store one kernel object and call `self.kernel(X_train, X_new)`
+without carrying the parameters around. Parameters are not validated
+against the kernel's signature up front; an unknown one surfaces as
+Python's own `TypeError` on the first call. The closure carries
+`__name__` and a `params` dict so a model's `repr` or an experiment's
+legend can say which kernel it used.
+
+### Changes from the design
+
+- `squared_distances` also symmetrises the self case, `(D + Dᵀ)/2`, to make
+  "exactly symmetric" hold under round-off; the design only promised the
+  zero diagonal and the clipping.
+- The closure from `make_kernel` has a `params` attribute, for display.
