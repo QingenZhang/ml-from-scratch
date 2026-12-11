@@ -1,6 +1,6 @@
 # `mlfs/core/splits.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 0, shared utilities
 Used by: every module's experiments (held-out error, learning curves),
 module 1 (choosing the ridge and lasso penalty), module 6 (comparing
@@ -82,4 +82,82 @@ unshuffled folds, does not fit the caller's model, and supports
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `_n_samples`
+
+Collects `len(a)` for every array into a set. One element means they agree;
+more than one raises `ValueError` listing the lengths. Every public function
+calls it first, so a mismatched `X` and `y` fail before any indexing.
+
+### `train_test_split`
+
+```python
+order = rng.permutation(n) if shuffle else np.arange(n)
+test_idx, train_idx = order[:n_test], order[n_test:]
+for a in arrays:
+    out += [a[train_idx], a[test_idx]]
+```
+
+- **One permutation, applied to every array.** Shuffling each array
+  separately would break the pairing between rows of `X` and entries of `y`.
+  Drawing one permutation of the row indices and indexing every array with
+  it keeps them aligned.
+- **Test size.** A fraction gives `ceil(test_size · n)` test rows, the same
+  rounding as scikit-learn (rounding up so a small test set is never empty).
+  An integer is taken as a count. The `isinstance` check runs first because
+  `0 < 3 < 1` is false, so an integer would otherwise be rejected as a bad
+  fraction. Either way, both sides must be non-empty.
+- `np.random.default_rng(seed)` is a fresh generator per call, so the same
+  seed always gives the same split and nothing depends on global state.
+- Fancy indexing (`a[idx]` with an index array) returns a copy, so the
+  outputs never alias the inputs.
+
+### `KFold.split`
+
+```python
+sizes = np.full(k, n // k)
+sizes[: n % k] += 1
+for size in sizes:
+    test_idx  = order[start:start + size]
+    train_idx = np.concatenate([order[:start], order[start + size:]])
+```
+
+- **Fold sizes.** `n = q·k + r` with `0 ≤ r < k`. Every fold gets `q` rows
+  and the first `r` get one more, so sizes differ by at most one and sum to
+  `n`. This is exactly scikit-learn's rule, which is why unshuffled folds
+  are identical to its `KFold` (and tested to be).
+- **Contiguous blocks of a permutation.** The test folds are consecutive
+  slices of `order`, so they are disjoint and cover every row once by
+  construction. The training set is everything outside the slice.
+- `split` is a generator (`yield`), so folds are produced lazily, and the
+  generator is re-created on each call: calling `split` twice with the same
+  seed gives the same folds.
+- Only `len(X)` is read. The indices are returned rather than the data, so
+  the same folds can index `X`, `y` and anything else row-aligned.
+
+### `cross_val_score`
+
+```python
+fold_model = copy.deepcopy(model)
+fold_model.fit(X[train_idx], y[train_idx])
+prediction = getattr(fold_model, method)(X[test_idx])
+scores.append(metric(y[test_idx], prediction))
+```
+
+- **`deepcopy` per fold.** Models store fitted state on `self` (weights,
+  loss history). Fitting the same object five times would at best overwrite
+  it and at worst leak state if a model warm-starts from its previous fit.
+  A deep copy of the *unfitted* model gives each fold a clean start, and the
+  caller's model is never touched.
+- **Duck typing.** Any object with `fit` and the named prediction method
+  works, which includes scikit-learn estimators (used in the tests) and the
+  `mlfs` models to come. `getattr(fold_model, method)` looks up the method by
+  name, so `method="predict_proba"` pairs with `metrics.log_loss`.
+- The metric is passed in rather than imported, which keeps `splits` free of
+  a dependency on `metrics` and lets callers pass a `lambda` or a custom
+  score.
+- Shuffling is on by default here (unlike `KFold`), because cross-validation
+  on data sorted by target or time would otherwise give misleading folds.
+
+### Changes from the design
+
+None.
