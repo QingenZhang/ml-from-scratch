@@ -1,6 +1,5 @@
 # `mlfs/core/gradcheck.py`
 
-Status: Walkthrough done (design backfilled after implementation)
 Module: 0, shared utilities
 Used by: modules 2 (GLMs), 4 (SVM), 6 (gradient boosting) and 9 (MLP)
 
@@ -59,15 +58,6 @@ shows when the assertion fails.
 ### Dependencies
 
 NumPy only. No other `mlfs` module.
-
-## Tests
-
-`tests/test_gradcheck.py`: the numerical gradient of a quadratic is exact to
-tolerance; a correct gradient passes; a deliberately wrong one fails and
-`worst_index` points at the bad entry; matrix-shaped parameters work; the
-logistic loss gradient passes; inputs are not modified; a shape mismatch
-raises; `rel_error` is 0 when both arrays are 0; and `check_grads` checks each
-named parameter.
 
 ## Code walkthrough
 
@@ -129,6 +119,3 @@ freeze `name`. Without it, every closure would see the *last* name in the loop
 analytic_all[name]` does the same for the analytic side, which ignores its
 argument because the gradient was already computed.
 
-### Changes from the design
-
-None: this design doc was written after the code, to backfill the convention.

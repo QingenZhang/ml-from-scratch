@@ -1,6 +1,5 @@
 # `mlfs/core/optim.py`
 
-Status: Walkthrough done (design backfilled after implementation)
 Module: 0, shared utilities
 Used by: modules 2 (GLMs: gradient descent, then Newton/IRLS) and 9 (MLP:
 SGD with momentum), and any later module that minimises a smooth loss
@@ -77,17 +76,6 @@ behaviour.
 ### Dependencies
 
 NumPy only. No other `mlfs` module.
-
-## Tests
-
-`tests/test_optim.py`: GD solves a quadratic; line search rescues a step size
-that would diverge; line search stops at the precision limit instead of
-crawling; Newton solves a quadratic in one step; Newton on logistic regression
-matches scikit-learn; GD needs more iterations than Newton on an
-ill-conditioned problem; Newton handles the indefinite Hessian of Rosenbrock;
-SGD (with and without Nesterov) approaches the least-squares solution;
-momentum speeds up SGD; SGD is reproducible with a seed; missing pieces raise;
-and `w0` is not modified.
 
 ## Code walkthrough
 
@@ -186,11 +174,9 @@ Newton costs O(p³) per step but needs few steps. GD costs O(p) per step but
 needs many on ill-conditioned problems. SGD makes each step cheap in n, at the
 price of noise.
 
-### Changes from the design
+### A caution for callers
 
-None: this design doc was written after the code, to backfill the convention.
-
-One caution for callers: `logistic()` in `tests/test_optim.py` accepts `idx`
+`logistic()` in `tests/test_optim.py` accepts `idx`
 but ignores it. That is fine for Newton, but SGD on it would quietly use the
 full batch every step. Objectives meant for SGD must slice their data by
 `idx`.

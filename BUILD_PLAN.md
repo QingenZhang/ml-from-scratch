@@ -46,9 +46,8 @@ Every algorithm goes through the same six steps, in this order.
 3. **Implement.** A class with `fit` and `predict`, vectorised, with no loops
    over samples unless the algorithm is inherently sequential. Generate it,
    write it, or mix the two.
-   Before any code, write its design doc in [`design/`](design/README.md)
-   (purpose and structures: classes, data structures, interfaces). After the
-   code works, add a code walkthrough section to the same doc.
+   Each file gets one doc in [`design/`](design/README.md): purpose and
+   structures sketched before the code, and a code walkthrough once it works.
 4. **Pass the understanding gate.** Three checks, all required:
     - **Trace.** Annotate the core routine line by line against the equations
       in your note. Any line you cannot map to an equation gets resolved before
@@ -139,9 +138,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `ols.py` (normal equations, QR, SVD), `ridge.py`, `lasso.py`
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -150,9 +148,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `base.py`, `logistic.py`, `softmax.py`, `poisson.py` (optional)
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -161,9 +158,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `gda.py` (LDA, QDA), `naive_bayes.py`
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -172,9 +168,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `kernel_ridge.py`, `pegasos.py` (week 4), `smo.py` (week 5)
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -183,9 +178,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `cart.py`, `pruning.py` (optional)
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -194,9 +188,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `forest.py`, `adaboost.py` (week 7), `gbm.py` (week 8)
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -205,9 +198,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `kmeans.py`, `gmm.py`
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -216,9 +208,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `pca.py`, `ppca.py`, `kernel_pca.py` (optional)
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -227,9 +218,8 @@ PCA) before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
 - [ ] Implement: `mlp.py`
-- [ ] Code walkthrough added to the design doc
+- [ ] Design doc in `design/` (purpose, structures, code walkthrough)
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`)
 - [ ] Record what surprised you
@@ -260,7 +250,7 @@ ml-from-scratch/
     nn/          mlp.py
   tests/         one file per implementation file
   notes/         one derivation per module
-  design/        one design doc per implementation file, with its walkthrough
+  design/        one design doc per implementation file
   experiments/   one script and one figure per module
   README.md      index of modules, each with its figure and "what broke"
 ```
