@@ -15,7 +15,7 @@ Last updated: 11 Dec 2026.
 
 | # | Module | Weeks | Status |
 |---|---|---|---|
-| 0 | Shared utilities (`core`) | 1 | `gradcheck` and `optim` done; `metrics`, `splits`, numerical helpers to do |
+| 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
 | 1 | Linear regression (`linear`) | 1 | Not started |
 | 2 | GLMs (`glm`) | 2 | Not started |
 | 3 | Generative classifiers (`generative`) | 3 | Not started |
@@ -126,12 +126,16 @@ PCA) before cutting a later module.
 - [x] `optim`: gradient descent, SGD with momentum, and Newton's method behind
   one interface, each returning the loss history.
   Design: [`design/core/optim.md`](design/core/optim.md).
-- [ ] `splits` and `metrics`: train/test split, k-fold cross-validation,
+- [x] `splits` and `metrics`: train/test split, k-fold cross-validation,
   accuracy, log-loss, MSE and R-squared.
-- [ ] Numerical helpers: log-sum-exp, a stable sigmoid, and a Cholesky solve in
-  place of explicit matrix inverses. (`optim.Newton` already solves with
-  Cholesky internally; the shared helper is still to do.)
-- [ ] `kernels` (in the repo layout; RBF and polynomial kernels for module 4).
+  Design: [`design/core/splits.md`](design/core/splits.md),
+  [`design/core/metrics.md`](design/core/metrics.md).
+- [x] Numerical helpers (`numerics`): log-sum-exp, a stable sigmoid (plus
+  log-sigmoid, softmax and log-softmax), and a Cholesky solve in place of
+  explicit matrix inverses. `optim.Newton` now uses the shared solve.
+  Design: [`design/core/numerics.md`](design/core/numerics.md).
+- [x] `kernels`: linear, polynomial and RBF kernels for module 4.
+  Design: [`design/core/kernels.md`](design/core/kernels.md).
 - [x] Tooling: pytest, a fixed random seed in every test, and GitHub Actions
   running the suite on each push.
 
@@ -248,7 +252,7 @@ names.
 ```
 ml-from-scratch/
   mlfs/
-    core/        optim.py  gradcheck.py  metrics.py  splits.py  kernels.py
+    core/        optim.py  gradcheck.py  numerics.py  metrics.py  splits.py  kernels.py
     linear/      ols.py  ridge.py  lasso.py
     glm/         base.py  logistic.py  softmax.py  poisson.py
     generative/  gda.py  naive_bayes.py

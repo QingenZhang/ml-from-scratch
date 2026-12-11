@@ -17,7 +17,7 @@ pytest
 
 | Path | Contents |
 |---|---|
-| `mlfs/core/` | shared utilities: `gradcheck`, `optim`, `metrics`, `splits`, `kernels` |
+| `mlfs/core/` | shared utilities: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
 | `mlfs/<module>/` | one package per module (table below) |
 | `tests/` | one test file per implementation file |
 | `notes/` | one derivation per module |
@@ -36,6 +36,19 @@ pytest
   `opt.minimize(Objective(loss, grad, hess, n_samples), w0) -> OptimResult`, where
   `OptimResult.loss_history` holds the full-data loss at `w0` and after each
   iteration (or each epoch for SGD).
+- **`mlfs.core.numerics`**: stable `logsumexp`, `sigmoid`, `log_sigmoid`,
+  `softmax` and `log_softmax`, and Cholesky solves (`cholesky`,
+  `solve_triangular`, `cho_solve`, `cholesky_solve`) so no module forms an
+  explicit inverse.
+- **`mlfs.core.metrics`**: `accuracy_score`, `log_loss`, `mean_squared_error` and
+  `r2_score`, each `metric(y_true, y_pred) -> float`.
+- **`mlfs.core.splits`**: `train_test_split`, `KFold` (same folds as scikit-learn
+  without shuffling) and `cross_val_score(model, X, y, metric)`.
+- **`mlfs.core.kernels`**: `linear_kernel`, `polynomial_kernel`, `rbf_kernel` and
+  `squared_distances`, with scikit-learn's parameterisation, plus
+  `make_kernel("rbf", gamma=...)` for models that take a kernel by name.
+
+Each file's design and code walkthrough is in [`design/core/`](design/core/).
 
 ## Modules
 
@@ -44,7 +57,7 @@ The full plan, schedule and per-module checklist live in
 
 | # | Module | Status | Figure | What broke |
 |---|---|---|---|---|
-| 0 | Shared utilities (`core`) | gradcheck, optim done; metrics, splits, kernels to do | | |
+| 0 | Shared utilities (`core`) | done | | |
 | 1 | Linear regression (`linear`) | not started | | |
 | 2 | GLMs (`glm`) | not started | | |
 | 3 | Generative classifiers (`generative`) | not started | | |

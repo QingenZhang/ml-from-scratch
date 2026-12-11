@@ -35,3 +35,7 @@ derivation.
 |---|---|---|
 | `mlfs/core/gradcheck.py` | [core/gradcheck.md](core/gradcheck.md) | Done |
 | `mlfs/core/optim.py` | [core/optim.md](core/optim.md) | Done |
+| `mlfs/core/numerics.py` | [core/numerics.md](core/numerics.md) | Done |
+| `mlfs/core/metrics.py` | [core/metrics.md](core/metrics.md) | Done |
+| `mlfs/core/splits.py` | [core/splits.md](core/splits.md) | Done |
+| `mlfs/core/kernels.py` | [core/kernels.md](core/kernels.md) | Done |
