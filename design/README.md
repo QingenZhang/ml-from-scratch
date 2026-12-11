@@ -11,13 +11,22 @@ finished **after** it.
 2. Fill in **Purpose** and **Structures**: what the file is for, and the
    classes, data structures and interfaces it will expose. This is the
    contract the code and its tests are written against.
+   - **Explain every class and every function.** Structures includes a
+     **Class and function reference** with one entry per public class
+     (what it is, what it holds, what each method does) and per public
+     function (what it does, its arguments, what it returns, what it
+     raises). Private helpers (names starting with `_`) get one line each
+     in an **Internal helpers** table. A reader should be able to use the
+     file from this section alone, without opening the code.
 3. **Implement** the file and its tests.
 4. **After implementing**, add the **Code walkthrough** section to the same
    doc: how the code actually works, routine by routine, and anything that
    changed from the original design and why.
 
 A pull request that adds or substantially changes an implementation file
-should include its design doc.
+should include its design doc. A pull request that adds, removes or
+renames a class or function updates its reference entry in the same
+change.
 
 ## How this differs from `notes/`
 

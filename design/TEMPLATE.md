@@ -22,6 +22,34 @@ class Thing:
     def predict(self, X: np.ndarray) -> np.ndarray: ...
 ```
 
+### Class and function reference
+
+One entry per public class and per public function, in the order a reader
+should meet them. Every class and every function gets an entry.
+
+#### `Thing` (class)
+
+What a `Thing` is, in a sentence or two: the concept it represents and when
+to use it. What it holds (point to the field table below if there is one).
+
+- `__init__(...)`: what the arguments configure.
+- `fit(X, y)`: what it learns and stores; returns `self`.
+- `predict(X)`: what it returns, with shape.
+
+#### `helper(x, axis=None)`
+
+What it does, in a sentence or two, and why it exists.
+
+- **Arguments:** each argument, its shape or type, and its default.
+- **Returns:** what, with shape and dtype.
+- **Raises:** which errors, and when.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_name` | One line |
+
 ### Classes and data structures
 
 For each class or dataclass: its fields, their shapes and dtypes, and the

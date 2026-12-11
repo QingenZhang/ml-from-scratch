@@ -33,6 +33,67 @@ def check_grads(loss, grads, params, eps=1e-6, tol=1e-7) -> dict[str, GradCheckR
   `{"W1", "b1", "W2", "b2"}`), `loss(params) -> float`, and
   `grads(params) -> dict` with one gradient per key.
 
+### Class and function reference
+
+#### `GradCheckResult` (dataclass)
+
+The outcome of one gradient check: the two gradients that were compared,
+how far apart they are, and whether that counts as a pass. You get one back
+from `check_grad`, or one per parameter from `check_grads`, and normally
+just `assert` it. Fields are listed in the table below.
+
+- `__bool__()`: returns `passed`, so `assert check_grad(...)` fails exactly
+  when the check fails.
+- `__repr__()`: one line with the status, `rel_error` and `worst_index`,
+  which is what pytest prints when the assertion fails.
+
+#### `numerical_grad(f, x, eps=1e-6)`
+
+Estimates the gradient of a scalar function by central differences: for
+each coordinate, nudge it up and down by `eps` and take the slope.
+
+- **Arguments:** `f`, a function from an array to a float; `x`, the point,
+  an array of any shape; `eps`, the step size.
+- **Returns:** an array with the shape of `x`.
+- **Raises:** nothing of its own. `x` is not modified.
+
+#### `rel_error(a, b)`
+
+Scale-free distance between two arrays, `‖a − b‖ / (‖a‖ + ‖b‖)`, so the
+same tolerance works for small and large gradients.
+
+- **Arguments:** `a`, `b`, arrays of the same shape.
+- **Returns:** a float in [0, 1]; 0 when both arrays are zero.
+- **Raises:** nothing.
+
+#### `check_grad(f, grad, x, eps=1e-6, tol=1e-7)`
+
+Tests an analytic gradient function against `numerical_grad` at one point.
+This is the call module tests use.
+
+- **Arguments:** `f`, the loss; `grad`, the gradient function under test;
+  `x`, the point; `eps`, the finite-difference step; `tol`, the largest
+  relative error that passes.
+- **Returns:** a `GradCheckResult`.
+- **Raises:** `ValueError` if `grad(x)` does not have the shape of `x`.
+
+#### `check_grads(loss, grads, params, eps=1e-6, tol=1e-7)`
+
+Runs `check_grad` once per named parameter array, holding the others fixed.
+For models with several parameter arrays, such as the MLP.
+
+- **Arguments:** `loss`, a function from a dict of arrays to a float;
+  `grads`, a function from the same dict to a dict of gradients; `params`,
+  the dict to check at; `eps` and `tol` as for `check_grad`.
+- **Returns:** a dict from parameter name to `GradCheckResult`.
+- **Raises:** `KeyError` if `grads` leaves out a parameter.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_TINY` | Constant 1e-300, the floor on `rel_error`'s denominator so 0/0 gives 0 |
+
 ### `GradCheckResult` (dataclass)
 
 | Field | Type | Meaning |

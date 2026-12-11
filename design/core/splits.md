@@ -31,6 +31,56 @@ def cross_val_score(model, X, y, metric, n_splits=5, shuffle=True, seed=0,
                     method="predict") -> np.ndarray
 ```
 
+### Class and function reference
+
+#### `train_test_split(*arrays, test_size=0.25, shuffle=True, seed=0)`
+
+Makes one random hold-out split, applying the same row permutation to every
+array so rows stay paired. For a quick held-out score.
+
+- **Arguments:** `arrays`, one or more arrays with the same number of rows
+  (usually `X, y`); `test_size`, a fraction in (0, 1) or an integer number
+  of test rows; `shuffle`, whether to permute before splitting; `seed`, for
+  reproducibility.
+- **Returns:** a list `[a_train, a_test, b_train, b_test, ...]`.
+- **Raises:** `ValueError` for different-length arrays, a bad `test_size`,
+  or a split that leaves either side empty.
+
+#### `KFold` (class)
+
+A k-fold cross-validation splitter: cuts the rows into `n_splits` folds of
+near-equal size and, for each fold, gives the indices to train on (all the
+other folds) and to test on (that fold). Fields are listed in the table
+below.
+
+- `__init__(n_splits=5, shuffle=False, seed=None)`: raises `ValueError` if
+  `n_splits` is not an integer ≥ 2.
+- `split(X)`: a generator yielding `(train_idx, test_idx)` integer arrays,
+  one pair per fold. Only `len(X)` is used. Raises `ValueError` if there
+  are fewer rows than folds.
+- `__repr__()`: shows the settings.
+
+#### `cross_val_score(model, X, y, metric, n_splits=5, shuffle=True, seed=0, method="predict")`
+
+Runs k-fold cross-validation: for each fold, fits a fresh copy of `model`
+on the training rows and scores its predictions on the held-out rows. For
+choosing hyperparameters and estimating generalisation error.
+
+- **Arguments:** `model`, any object with `fit(X, y)` and the prediction
+  method named by `method`; `X`, `y`, the data; `metric`, a function
+  `metric(y_true, prediction) -> float` such as `r2_score`; `n_splits`,
+  `shuffle`, `seed`, passed to `KFold`; `method`, `"predict"` or
+  `"predict_proba"`.
+- **Returns:** a float array with one score per fold.
+- **Raises:** `ValueError` for different-length `X` and `y` or a bad
+  `n_splits`. The caller's `model` is never fitted.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_n_samples(arrays)` | Returns the shared length of the arrays, or raises `ValueError` if there are none or their lengths differ |
+
 ### `KFold`
 
 | Field | Type | Meaning |

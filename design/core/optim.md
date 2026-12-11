@@ -33,6 +33,72 @@ Newton(max_iter=50, tol=1e-10, line_search=True, ridge=0.0,
 optimiser.minimize(objective, w0) -> OptimResult
 ```
 
+### Class and function reference
+
+#### `Objective` (dataclass)
+
+The thing being minimised: a loss, its gradient and optionally its Hessian,
+each a function of `(w, idx)`. A model builds one of these once and can then
+hand it to any optimiser. Fields are listed in the table below.
+
+- `from_functions(loss, grad, hess=None)` (class method): builds an
+  `Objective` from plain full-batch functions `f(w)` by wrapping each to
+  accept and ignore `idx`. `n_samples` stays `None`, so SGD refuses it.
+
+#### `OptimResult` (dataclass)
+
+What every optimiser returns: the final parameters, the loss history, the
+iteration count and whether the stopping test was met. Fields are listed in
+the table below.
+
+#### `GradientDescent` (class)
+
+Full-batch gradient descent, `w ← w − lr · ∇f(w)`, optionally with Armijo
+backtracking so the loss never increases.
+
+- `__init__(lr=0.1, max_iter=1000, tol=1e-8, line_search=False,
+  shrink=0.5, armijo_c=1e-4)`: `lr` is the step (the first trial step with
+  line search); `tol` is the gradient norm that counts as converged;
+  `shrink` and `armijo_c` tune the line search.
+- `minimize(objective, w0)`: runs from `w0` until `‖∇f‖ ≤ tol`, the line
+  search can make no more progress, or `max_iter`. Returns an
+  `OptimResult`. Raises `FloatingPointError` if the loss becomes NaN or
+  inf (a failed line-search trial just shrinks the step instead).
+
+#### `SGD` (class)
+
+Minibatch stochastic gradient descent with heavy-ball or Nesterov momentum.
+For large data sets, where a full gradient per step is too expensive.
+
+- `__init__(lr=0.01, momentum=0.9, batch_size=32, n_epochs=10,
+  shuffle=True, nesterov=False, seed=0)`: `momentum` must be in [0, 1);
+  `seed` makes the minibatch order reproducible. Raises `ValueError` for a
+  bad `momentum`.
+- `minimize(objective, w0)`: runs `n_epochs` passes over shuffled
+  minibatches. Returns an `OptimResult` with one loss per epoch and
+  `converged=False`. Raises `ValueError` if `objective.n_samples` is unset.
+
+#### `Newton` (class)
+
+Damped Newton's method: each step solves `(H + μI) d = −g`, raising `μ`
+until the matrix is positive definite, then line-searches along `d`. Few,
+expensive steps; for small parameter vectors such as GLMs.
+
+- `__init__(max_iter=50, tol=1e-10, line_search=True, ridge=0.0,
+  shrink=0.5, armijo_c=1e-4)`: `tol` applies to the Newton decrement;
+  `ridge` is the starting damping `μ`.
+- `minimize(objective, w0)`: runs until the Newton decrement is at most
+  `tol`, the line search fails, or `max_iter`. Returns an `OptimResult`.
+  Raises `ValueError` if `objective.hess` is unset or `w0` is not a vector.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `_loss(obj, w, idx)` | Evaluates the loss and raises `FloatingPointError` if it is not finite |
+| `_backtrack(obj, w, f_w, g, direction, step, shrink, c)` | Armijo backtracking: shrinks `step` until the loss decreases enough; returns `(step, new_loss)`, or `(0.0, f_w)` if it cannot |
+| `Newton._direction(H, g)` | Damped Newton direction: finds the smallest `μ` for which `H + μI` has a Cholesky factor, then solves with `numerics.cho_solve` |
+
 ### `Objective` (dataclass)
 
 A bundle of **functions**, not methods. That is why `objective.loss(w, idx)`
