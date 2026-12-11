@@ -18,6 +18,8 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from mlfs.core.numerics import cho_solve
+
 Array = np.ndarray
 BatchFn = Callable[[Array, Optional[Array]], object]
 
@@ -223,8 +225,7 @@ class Newton:
             except np.linalg.LinAlgError:
                 mu = max(2.0 * mu, 1e-10 * scale)
                 continue
-            y = np.linalg.solve(L, -g)  # forward substitution, L y = -g
-            return np.linalg.solve(L.T, y)  # back substitution, L^T d = y
+            return cho_solve(L, -g)  # L y = -g, then L^T d = y
         raise np.linalg.LinAlgError("could not make the Hessian positive definite")
 
     def minimize(self, objective: Objective, w0: Array) -> OptimResult:
