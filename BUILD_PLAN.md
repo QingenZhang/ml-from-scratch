@@ -16,7 +16,7 @@ Last updated: 12 Dec 2026.
 | # | Module | Weeks | Status |
 |---|---|---|---|
 | 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
-| 1 | Linear regression (`linear`) | 1 | In progress: design docs and test plan written; derivation next |
+| 1 | Linear regression (`linear`) | 1 | In progress: `ols`, `lms`, `lwr` implemented; `ridge`, `lasso` and the derivation next |
 | 2 | GLMs (`glm`) | 2 | Not started |
 | 3 | Generative classifiers (`generative`) | 3 | Not started |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
@@ -169,8 +169,9 @@ before cutting a later module.
   [`ridge`](design/linear/ridge.md), [`lasso`](design/linear/lasso.md),
   [`lwr`](design/linear/lwr.md) (optional)
 - [ ] Implement: `lms.py` (batch and stochastic gradient descent), `ols.py`
-  (normal equations, QR, SVD), `ridge.py`, `lasso.py`, `lwr.py` (optional)
-- [ ] Code walkthrough added to the design doc
+  (normal equations, QR, SVD), `ridge.py`, `lasso.py`, `lwr.py` (optional).
+  Done: `ols.py`, `lms.py`, `lwr.py`
+- [ ] Code walkthrough added to the design doc. Done: `ols`, `lms`, `lwr`
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment: bias-variance and double-descent figure in `experiments/`
 - [ ] Record what surprised you

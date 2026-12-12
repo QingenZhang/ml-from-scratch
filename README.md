@@ -58,7 +58,7 @@ The full plan, schedule and per-module checklist live in
 | # | Module | Status | Figure | What broke |
 |---|---|---|---|---|
 | 0 | Shared utilities (`core`) | done | | |
-| 1 | Linear regression (`linear`) | not started | | |
+| 1 | Linear regression (`linear`) | in progress | | |
 | 2 | GLMs (`glm`) | not started | | |
 | 3 | Generative classifiers (`generative`) | not started | | |
 | 4 | Kernels and SVM (`svm`) | not started | | |

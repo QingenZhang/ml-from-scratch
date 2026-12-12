@@ -1,6 +1,6 @@
 # `mlfs/linear/lms.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 1, linear regression
 Derivation: `notes/linear.md` (notes 1.1, the LMS algorithm)
 
@@ -174,4 +174,64 @@ build their own objectives in the same pattern).
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `squared_loss_objective`
+
+```python
+def rows(idx):
+    return (X, y) if idx is None else (X[idx], y[idx])
+
+loss = 0.5 * r @ r / len(yb)                  # r = Xb θ − yb
+grad = Xb.T @ (Xb @ θ − yb) / len(yb)
+hess = Xb.T @ Xb / len(Xb)
+```
+
+`rows` applies the `optim` contract in one place: `idx=None` means all
+rows, otherwise only the minibatch. All three functions divide by the batch
+size, so they are averages and a minibatch value is on the same scale as
+the full-data value. The gradient `Xᵀ(Xθ − y)/n` is the notes'
+`Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾` divided by `n`. The Hessian does not depend on
+θ, because the loss is exactly quadratic.
+
+### `_design`
+
+Prepends a column of ones, the notes' `x₀ = 1`, so that `θ₀` is the
+intercept and the same update rule fits it. `lwr.py` reuses this helper.
+
+### `LMSRegressor.fit`
+
+1. Check shapes and build the design `A` (with or without the ones
+   column).
+2. Start from `theta0`, or zeros of length `p + 1` (or `p`).
+3. `_make_optimiser` builds either
+   `GradientDescent(lr, max_iter, tol, line_search)` or
+   `SGD(lr, momentum, batch_size, n_epochs, shuffle, seed)`.
+4. Run `minimize` on `squared_loss_objective(A, y)`, then split θ into
+   `intercept_ = θ[0]` and `coef_ = θ[1:]`, and copy the loss history,
+   iteration count and convergence flag from the `OptimResult`.
+
+All the iteration happens in `mlfs.core.optim`, so this file only describes
+the problem. With the defaults for the stochastic solver (`batch_size=1`,
+`momentum=0`), each `SGD` step is
+
+  `θ ← θ − lr · x⁽ⁱ⁾ (θᵀx⁽ⁱ⁾ − y⁽ⁱ⁾)`,
+
+which is the notes' LMS rule with `α = lr`.
+
+### What the tests show
+
+- **The step-size bound.** Batch GD on a quadratic multiplies the error
+  along each eigenvector of `AᵀA/n` by `1 − lr·λ`. With `lr = 1.9/L` every
+  factor has magnitude below 1 and the loss falls monotonically. With
+  `lr = 2.1/L` the top factor is `−1.1`, so that component doubles in about
+  7 steps, and the loss overflows to inf, which `optim` turns into a
+  `FloatingPointError`.
+- **SGD's noise floor.** With a fixed step, SGD does not converge. It ends
+  up in a cloud around the optimum whose size shrinks with `lr`: 200 epochs
+  at `lr = 0.002` end closer to OLS than at `lr = 0.02`.
+- **Newton.** The loss is exactly quadratic, so one Newton step lands on
+  the OLS solution (`n_iter == 1`).
+
+### Changes from the design
+
+None to the interface. The "smaller step gets closer" test uses 200 epochs
+for both runs, so that the slower run has time to reach its noise floor.

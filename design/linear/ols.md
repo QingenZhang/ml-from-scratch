@@ -1,6 +1,6 @@
 # `mlfs/linear/ols.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 1, linear regression
 Derivation: `notes/linear.md` (notes 1.2, the normal equations)
 
@@ -205,4 +205,80 @@ moves by about κ² times the residual and hides the solver error.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `_check_Xy` and `center_data`
+
+`_check_Xy` is the one entry point every Module 1 `fit` goes through. It
+uses `np.array(..., dtype=float)`, which always copies, so nothing
+downstream can modify the caller's arrays, then checks that `X` is 2-D,
+`y` is 1-D and the lengths agree.
+
+`center_data` subtracts the column means of `X` and the mean of `y`. After
+centring, the least-squares intercept is zero, so the solvers only see the
+slope problem. `fit` then sets `intercept_ = ȳ − x̄ᵀβ`, which puts the
+fitted plane through the point of means. With `fit_intercept=False` the
+means are reported as zero, so the same formula gives an intercept of 0.
+
+### `solve_normal`
+
+```python
+return cholesky_solve(X.T @ X, X.T @ y)
+```
+
+Forms the `p × p` Gram matrix and solves with the shared Cholesky routine.
+`p > n` is rejected up front, because `XᵀX` then has rank at most `n < p`
+and the factorisation would fail anyway. Forming `XᵀX` is the step that
+squares the condition number: any information in `X` below
+`sqrt(eps) ≈ 1e-8` relative to its largest singular value is rounded away
+before the solve even starts.
+
+### `solve_qr`
+
+```python
+Q, R = np.linalg.qr(X)                 # thin: Q (n, p), R (p, p)
+... check |R_jj| against p·eps·max|R_jj|
+return solve_triangular(R, Q.T @ y, lower=False)
+```
+
+`Q` has orthonormal columns, so `‖Xβ − y‖` splits into a part `Rβ − Qᵀy`
+that can be made zero and a part outside the column space that cannot. The
+solution is therefore `R β = Qᵀy`, solved by back substitution. The
+diagonal check catches a rank-deficient `X` (for example a duplicated
+column): a tiny `R_jj` would turn round-off into a huge coefficient, so the
+function raises `LinAlgError` instead.
+
+### `solve_svd`
+
+```python
+U, s, Vt = np.linalg.svd(X, full_matrices=False)
+keep = s > rcond * s[0]
+coef = Vt[keep].T @ ((U[:, keep].T @ y) / s[keep])
+```
+
+This is `β = V S⁺ Uᵀ y` read right to left: project `y` onto the left
+singular vectors, divide by each singular value, and map back with `V`.
+Directions with a singular value below the cutoff are dropped, not divided
+by. That is what makes the answer the **minimum-norm** solution: any
+component along a dropped direction of `V` changes `‖β‖` but not `Xβ`, and
+leaving it out gives the shortest β. The default `rcond` is NumPy's
+`lstsq` default, `max(n, p) · eps`.
+
+### `LinearModel` and `LinearRegression`
+
+`LinearModel.predict` checks that `fit` has run (by looking for `coef_`)
+and that `X` has `p` columns, then returns `X @ coef_ + intercept_`.
+`score` is R² through `metrics.r2_score`.
+
+`LinearRegression.fit` centres, dispatches on `solver`, and stores
+`coef_`, `intercept_`, `rank_` and `singular_values_`. Only the SVD
+solver measures the rank. The other two either succeed (rank `p`) or raise.
+
+### Changes from the design
+
+- `rank_` with an intercept is the rank of the **centred** X. For the wide
+  test data (`n = 20`) that is 19, not 20, because centring removes one
+  dimension. The test checks this.
+- Added a test that a duplicated column makes `solve_qr` raise, which
+  exercises the diagonal check directly.
+- The conditioning test uses the fixtures in `tests/conftest.py`
+  (`reg_data`, `ill_data`, `wide_data`), which `test_lms.py` and later
+  Module 1 tests share.
