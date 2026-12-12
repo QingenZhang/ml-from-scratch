@@ -24,11 +24,30 @@ Callers: `tests/test_lms.py` and the Module 1 understanding gate (the
 `2/L`).
 
 Out of scope: learning-rate schedules, early stopping on validation data,
-feature scaling (the caller standardises if needed; the tests use data that
-is already on a unit scale), and penalties (ridge and lasso have their own
-files).
+feature scaling, and penalties (ridge and lasso have their own files).
+
+**Warning: centre or standardise the features first.** The intercept is
+fitted through a column of ones, as in the notes. If the features have a
+large mean, that column is nearly parallel to them and the problem becomes
+badly conditioned: the largest eigenvalue `L` of `AᵀA/n` grows to roughly
+`1 + p·mean²`. Batch GD with a fixed step converges only for `lr < 2/L`, so
+the default `lr = 0.1` diverges (with `FloatingPointError`) once features
+have a mean of about 3. Either centre the features, or pass
+`line_search=True`. The closed-form models avoid this by centring
+internally.
 
 ## Structures
+
+### Notation
+
+| Code | Notes (1.1) | Meaning |
+|---|---|---|
+| `theta` (θ in this doc) | `θ` | Parameters, with `θ₀` the intercept |
+| `add_intercept(X)` | `x₀ = 1` | The ones column |
+| `p` | `d` | Number of features |
+| `lr` (batch) | `α · n` | The notes sum over examples, the code averages, so `α = lr / n` |
+| `lr` (stochastic, `batch_size=1`) | `α` | Identical update |
+| `loss_history_` | `J(θ)` divided by `n` | Averaged loss |
 
 ### Public interface
 
@@ -167,7 +186,10 @@ build their own objectives in the same pattern).
    - Smaller `lr` gives a stochastic solution closer to OLS (compare
      `lr=0.02` with `lr=0.002` at a fixed epoch budget large enough for
      both).
-4. **Behaviour.** Two stochastic fits with the same `seed` give identical
+4. **Uncentred features.** With features shifted to mean 3, the default
+   `lr` exceeds `2/L` and `fit` raises `FloatingPointError`; the same data
+   fit with `line_search=True`, or after centring, matches OLS.
+5. **Behaviour.** Two stochastic fits with the same `seed` give identical
    coefficients; `fit_intercept=False` on data with a zero intercept
    matches OLS without an intercept; an unknown `solver` and a wrong-length
    `theta0` raise `ValueError`; inputs are not modified.

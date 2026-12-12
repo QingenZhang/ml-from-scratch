@@ -28,6 +28,15 @@ rules, and LARS.
 
 ## Structures
 
+### Notation
+
+| Code | Notes (9.1) | Meaning |
+|---|---|---|
+| `coef_` (β in this doc) | `θ` (slope) | Sparse slope |
+| `alpha` | `λ` in `J(θ) + λ‖θ‖₁` | With `J` the averaged loss `(1/2n)‖y − Xθ‖²`, `alpha = λ` exactly. Not the notes' `α`, which is a learning rate |
+| `soft_threshold` | (not in the notes) | Closed-form one-coordinate minimiser |
+| `p` | `d` | Number of features |
+
 ### Public interface
 
 ```python
@@ -80,7 +89,13 @@ scikit-learn so the tests can compare directly.
 - `__init__(alpha=1.0, fit_intercept=True, max_iter=1000, tol=1e-4)`:
   `alpha ≥ 0` is the penalty; `max_iter` caps the number of full sweeps
   over the coordinates; the run stops when the largest coefficient change
-  in a sweep is at most `tol` (absolute). Raises `ValueError` for a
+  in a sweep is at most `tol` (absolute). **This is not scikit-learn's
+  test**, which stops on the duality gap, so the same `tol` means different
+  things in the two. On strongly correlated features both can stop far from
+  the optimum at their defaults (`tol=1e-4`, `max_iter=1000`): in a check
+  with 10 nearly collinear columns and `alpha=0.001`, both hit `max_iter`
+  with coefficients 0.87 away from the tight-`tol` answer. The tests
+  therefore use `tol=1e-10`. Raises `ValueError` for a
   negative `alpha`.
 - `fit(X, y, coef_init=None)`: centres the data, runs coordinate descent
   from `coef_init` (zeros by default; `lasso_path` passes the previous

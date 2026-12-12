@@ -38,6 +38,36 @@ change.
 A design doc should link to its module's note rather than repeat the
 derivation.
 
+## Conventions across modules
+
+**Notation.** Code follows scikit-learn's names; the notes (CS229) use their
+own symbols. Each design doc has a short **Notation** table mapping one to
+the other, for the understanding gate's trace step. The common ones:
+
+| Code | Notes | Note |
+|---|---|---|
+| `p` (features) | `d` | |
+| `coef_`, `intercept_` | `θ₁..θ_d`, `θ₀` | Docs for closed-form models write β for the slope |
+| `lr` | `α` (learning rate) | With averaged losses, the notes' batch `α` is `lr / n` |
+| `alpha` (penalty) | `λ` (9.1) | Never the notes' `α` |
+
+**Losses are averages, except where scikit-learn says otherwise.** Every
+`optim` objective is an average over samples. Penalty strengths follow
+scikit-learn so tests can compare directly, which means their scale
+differs between models:
+
+| Model | Objective | `alpha` relative to an averaged loss |
+|---|---|---|
+| `linear.Ridge` | `‖y − Xβ‖² + α‖β‖²` (sum) | `n` times larger |
+| `linear.Lasso` | `(1/2n)‖y − Xβ‖² + α‖β‖₁` (average) | same |
+
+Later modules add their rows here rather than starting a second table.
+
+**scikit-learn versions.** Tests build `LogisticRegression` through the
+`sk_logistic` fixture in `tests/conftest.py`, which passes `C` or `alpha`
+depending on the installed version (`C` is deprecated in 1.10 and removed
+in 1.14).
+
 ## Index
 
 | Source file | Design doc | Walkthrough |

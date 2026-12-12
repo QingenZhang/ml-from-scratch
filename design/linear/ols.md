@@ -16,8 +16,7 @@ The shared plumbing (input checks, intercept handling, `predict` and
 `score`) lives in [`base.py`](base.md); `LinearRegression` inherits
 `LinearModel` from there.
 
-Callers: `tests/test_ols.py`, the other Module 1 files, and the Module 1
-experiment, whose double-descent figure needs the minimum-norm least-squares
+Callers: `tests/test_ols.py` and the Module 1 experiment, whose double-descent figure needs the minimum-norm least-squares
 solution when there are more features than samples. Only the SVD solver
 gives that.
 
@@ -27,12 +26,23 @@ vector), and sparse inputs.
 
 ## Structures
 
+### Notation
+
+| Code | Notes (1.2) | Meaning |
+|---|---|---|
+| `X`, `(n, p)` | `X`, n-by-d (d + 1 with the intercept column) | Design matrix; the code's `p` is the notes' `d` |
+| `y` | `y⃗` | Targets |
+| `coef_` (β in this doc) | `θ₁..θ_d` | Slope |
+| `intercept_` | `θ₀` | Intercept; here recovered after centring, not fitted through `x₀ = 1` |
+| `½·mean((Xβ − y)²)` | `J(θ) = ½ Σᵢ (θᵀx⁽ⁱ⁾ − y⁽ⁱ⁾)²` | Same minimiser; the code divides by `n` |
+| `solve_normal` | `θ = (XᵀX)⁻¹Xᵀy⃗` (1.2.2) | Solved by Cholesky, never by forming the inverse |
+
 ### Public interface
 
 ```python
 def solve_normal(X, y) -> np.ndarray
 def solve_qr(X, y) -> np.ndarray
-def solve_svd(X, y, rcond=None) -> tuple[np.ndarray, int, np.ndarray]  # coef, rank, s
+solve_svd                                 # re-exported from base.py
 
 class LinearRegression(LinearModel):
     def __init__(self, solver="svd", fit_intercept=True, rcond=None): ...
@@ -65,7 +75,7 @@ Works on X directly, so its error grows with κ(X), not κ(X)².
   at most `p · eps · max|R_jj|` (X is rank-deficient to working precision,
   so back substitution would divide by round-off).
 
-#### `solve_svd(X, y, rcond=None)`
+#### `solve_svd(X, y, rcond=None)` (defined in `base.py`)
 
 Factorises `X = U S Vᵀ` (thin SVD) and returns `β = V S⁺ Uᵀy`, where `S⁺`
 inverts the singular values above `rcond · s_max` and zeroes the rest. For a
@@ -124,14 +134,14 @@ Invariant between calls: `predict` depends only on `coef_` and
 ### Dependencies
 
 NumPy; `mlfs.core.numerics` (`cholesky_solve`, `solve_triangular`);
-`mlfs.linear.base` (`LinearModel`, `center_data`, `check_Xy`). Used by
-`lwr.py` (`solve_svd`, for its weighted solves) and by the Module 1
-experiment. No other Module 1 file imports it.
+`mlfs.linear.base` (`LinearModel`, `center_data`, `check_Xy`,
+`solve_svd`). Used by the Module 1 experiment. No other Module 1 file
+imports it.
 
 ## Tests
 
-`tests/test_ols.py`. Shared synthetic data (planned fixtures in
-`tests/conftest.py`, all from the seeded `rng`): a well-conditioned problem
+`tests/test_ols.py`. Shared synthetic data (fixtures `reg_data`,
+`ill_data` and `wide_data` in `tests/conftest.py`, all from the seeded `rng`): a well-conditioned problem
 (`n=200, p=5`, Gaussian X, noise 0.1, nonzero intercept), an ill-conditioned
 one, and a wide one (`n=20, p=50`). The ill-conditioned X is built as
 `U diag(s) Vᵀ` with random orthonormal `U`, `V` and singular values
@@ -236,6 +246,8 @@ solver measures the rank. The other two either succeed (rank `p`) or raise.
   were first designed into this file, which made `lms.py` and `lwr.py`
   import from OLS without using it. They moved to `base.py` (12 Dec 2026);
   see [base.md](base.md).
+- `solve_svd` moved to `base.py` (12 Dec 2026) so that `lwr.py` need not
+  import this file; `ols.py` re-exports it.
 - The conditioning test uses the fixtures in `tests/conftest.py`
   (`reg_data`, `ill_data`, `wide_data`), which `test_lms.py` and later
   Module 1 tests share.
