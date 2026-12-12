@@ -60,6 +60,8 @@ differs between models:
 |---|---|---|
 | `linear.Ridge` | `‖y − Xβ‖² + α‖β‖²` (sum) | `n` times larger |
 | `linear.Lasso` | `(1/2n)‖y − Xβ‖² + α‖β‖₁` (average) | same |
+| `glm.LogisticRegression`, `glm.SoftmaxRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; scikit-learn's is `n` times larger (`α_sk = α·n`, `C = 1/(α·n)`) |
+| `glm.PoissonRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; equal to scikit-learn's `PoissonRegressor` `alpha` |
 
 Later modules add their rows here rather than starting a second table.
 
