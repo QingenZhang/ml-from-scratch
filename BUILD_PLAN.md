@@ -17,7 +17,7 @@ Last updated: 12 Dec 2026.
 |---|---|---|---|
 | 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
 | 1 | Linear regression (`linear`) | 1 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
-| 2 | GLMs (`glm`) | 2 | Not started |
+| 2 | GLMs (`glm`) | 2 | In progress: design docs and test plan written; derivation next |
 | 3 | Generative classifiers (`generative`) | 3 | Not started |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
 | 5 | Neural network (`nn`) | 6 | Not started |
@@ -188,12 +188,18 @@ before cutting a later module.
 ### Module 2: GLMs (week 2)
 
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_<file>.py` (`tests/test_glm_base.py` for `base.py`)
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`base`](design/glm/base.md), [`logistic`](design/glm/logistic.md),
+  [`softmax`](design/glm/softmax.md), [`poisson`](design/glm/poisson.md)
+  (optional), and the experiment
+  [`glm_newton_vs_gd`](design/experiments/glm_newton_vs_gd.md)
 - [ ] Implement: `base.py`, `logistic.py`, `softmax.py`, `poisson.py` (optional)
 - [ ] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`)
+- [ ] Experiment (figure in `experiments/`): GD against Newton, iterations
+  against conditioning
 - [ ] Record what surprised you
 
 ### Module 3: generative classifiers (week 3)

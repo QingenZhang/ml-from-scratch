@@ -1,0 +1,193 @@
+# `mlfs/glm/logistic.py`
+
+Status: Design
+Module: 2, GLMs
+Derivation: `notes/glm.md` (notes 2.1 logistic regression, 2.4 Newton's
+method, 3.1 the Bernoulli as an exponential family, 3.2.2 logistic
+regression as a GLM)
+
+## Purpose
+
+Binary logistic regression, `P(y = 1 | x) = g(θᵀx)` with `g` the sigmoid,
+fitted by maximum likelihood. This file only describes the **Bernoulli
+family** (notes 3.1); the loss, its gradient and Hessian, and the three
+solvers come from `GLM` in `base.py`. That split is the point of Module 2:
+the gradient `(y − h(x))x` of notes eq. 2.2, which looks exactly like the
+LMS rule, falls out of the base class's generic `X̃ᵀ(μ − y)/n` once the
+family says `μ = sigmoid(η)`.
+
+The family, in the notes' notation:
+
+| Piece | Bernoulli(φ) |
+|---|---|
+| Natural parameter | `η = log(φ / (1 − φ))` |
+| `T(y)` | `y` |
+| `a(η)` | `log(1 + eη)` |
+| `∇a(η)` (response) | `sigmoid(η) = φ` |
+| `∇²a(η)` (IRLS weight) | `φ(1 − φ)`, at most `1/4` |
+| Canonical link | `logit(μ) = log(μ / (1 − μ))` |
+| `b(y)` | `1` |
+
+Callers: `tests/test_logistic.py`, the experiment
+`experiments/glm_newton_vs_gd.py`, and Module 3, whose learning-curve
+figure compares GDA and naive Bayes against logistic regression.
+
+Out of scope: multiclass labels (that is `softmax.py`; this class raises
+on three or more classes rather than silently doing one-vs-rest), class
+weights, L1 penalties, and the perceptron of notes 2.2 (a stretch item in
+`BUILD_PLAN.md`).
+
+## Structures
+
+### Public interface
+
+```python
+class Bernoulli(ExponentialFamily):
+    n_outputs = 1
+
+class LogisticRegression(GLM):
+    def __init__(self, solver="newton", alpha=0.0, fit_intercept=True,
+                 max_iter=None, tol=None, lr=1.0, line_search=True,
+                 batch_size=32, n_epochs=50, seed=0): ...
+    # inherited: fit, decision_function, predict_mean, log_likelihood
+    def predict_proba(self, X) -> np.ndarray: ...   # (n, 2)
+    def predict(self, X) -> np.ndarray: ...         # (n,) labels from classes_
+    def score(self, X, y) -> float: ...             # accuracy
+```
+
+### Class and function reference
+
+#### `Bernoulli` (class)
+
+The Bernoulli distribution written as an exponential family (table above).
+Every method takes and returns `(n, 1)` arrays, per the `ExponentialFamily`
+contract.
+
+- `check_y(y)`: returns `y` as a float `(n,)` array; raises `ValueError`
+  unless every value is 0 or 1. (`LogisticRegression` encodes labels to
+  0/1 before this is called.)
+- `sufficient_stat(y)`: `y[:, None]`.
+- `log_partition(eta)`: `log(1 + eη)`, computed as `−log_sigmoid(−η)` from
+  `mlfs.core.numerics`, so `η = ±1000` gives `1000` and `0` instead of
+  `inf` and `0`.
+- `mean(eta)`: `numerics.sigmoid(η)`, stable for large `|η|`.
+- `covariance(eta)`: `σ(1 − σ)` with `σ = sigmoid(η)`, shape `(n, 1, 1)`.
+- `link(mu)`: `log(μ) − log(1 − μ)`. Raises `ValueError` if `μ` is not
+  strictly inside `(0, 1)`, which is what happens when the training labels
+  are all one class (then the intercept-only MLE is at infinity).
+- `log_base_measure(y)`: zeros `(n,)`.
+
+#### `LogisticRegression` (class)
+
+Binary logistic regression as a `GLM` with the `Bernoulli` family.
+
+- `__init__(...)`: the `GLM` arguments, unchanged. The default solver is
+  Newton (IRLS).
+- `fit(X, y, theta0=None)`: inherited. Through `_targets` it learns
+  `classes_` with `base.encode_labels` and requires exactly two classes;
+  `classes_[1]` is the positive class, as in scikit-learn.
+- `decision_function(X)`: inherited; the logit `θᵀx`, shape `(n,)`.
+- `predict_mean(X)`: inherited; `P(y = classes_[1] | x)`, shape `(n,)`.
+- `predict_proba(X)`: the two columns `[1 − p, p]`, shape `(n, 2)`, in the
+  order of `classes_`.
+- `predict(X)`: `classes_[1]` where the logit is positive, else
+  `classes_[0]`. Thresholding the logit at 0 rather than the probability at
+  0.5 avoids a rounding tie and is the same rule.
+- `score(X, y)`: accuracy of `predict`, via `mlfs.core.metrics.accuracy_score`.
+- `log_likelihood(X, y)`: inherited; the mean of notes eq. 2.1 divided by
+  `n`.
+
+#### Internal helpers
+
+| Helper | What it does |
+|---|---|
+| `LogisticRegression._targets(y, fitting)` | Encodes labels to 0/1 with `encode_labels` (fitting) or by lookup in `classes_` (predicting); raises `ValueError` unless there are exactly two classes, or on an unseen label |
+
+`_store` is the base default (`coef_ = Θ[1:, 0]`, `intercept_ = Θ[0, 0]`).
+
+### Classes and data structures
+
+Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `classes_` | `(2,)` | The two labels, sorted; `classes_[1]` is the positive class |
+| `coef_` | `(p,)` float | Slopes. scikit-learn stores `(1, p)`; the tests compare with `sk.coef_[0]` |
+| `intercept_` | float | `θ₀` |
+
+### Contracts
+
+- **Penalty mapping to scikit-learn.** This file minimises
+  `mean NLL + (α/2)‖w‖²`. scikit-learn minimises `Σ NLL + (α_sk/2)‖w‖²`
+  (from version 1.10, where `alpha` replaced `C`; before 1.10,
+  `C = 1/α_sk`). So `α_sk = α·n`, or `C = 1/(α·n)` on older versions, and
+  `alpha = 0` is `alpha=0` (or `penalty=None` before 1.10). The test helper
+  picks the right keyword from `sklearn.__version__`, because CI installs
+  the newest scikit-learn and `C` is deprecated there.
+- **The unpenalised MLE needs overlapping classes.** On linearly separable
+  data with `alpha = 0` the likelihood keeps increasing as `‖θ‖ → ∞`: GD
+  never stops and Newton's steps grow. Nothing in the code prevents this
+  (it is the maths, and the gate's "predict" step can use it); the tests
+  use overlapping classes or `alpha > 0`.
+- The intercept is never penalised.
+
+### Dependencies
+
+NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
+`mlfs.core.numerics` (`sigmoid`, `log_sigmoid`); `mlfs.core.metrics`
+(`accuracy_score`). It imports neither `softmax.py` nor `poisson.py`.
+
+## Tests
+
+`tests/test_logistic.py`, on the `binary_data` fixture (`n = 500`, `p = 5`,
+overlapping classes) unless stated.
+
+1. **Gradient check.**
+   - The family: `Bernoulli.mean` passes `check_grad` as the gradient of
+     `Σ log_partition` at random `η`, and `covariance` matches the
+     numerical derivative of `mean`.
+   - The loss: `nll_objective(Bernoulli(), A, T, alpha)` passes
+     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}`, and its
+     gradient equals the notes' form `−Σ (yᵢ − hθ(xᵢ))xᵢ / n` (plus the
+     penalty) computed directly.
+2. **Agreement with scikit-learn.** For `alpha` in `{0, 0.01, 1}`, with and
+   without an intercept, `coef_` and `intercept_` from Newton match
+   `sklearn.linear_model.LogisticRegression(solver="newton-cholesky",
+   tol=1e-12)` with the mapped penalty to `atol=1e-6`, and `predict_proba`
+   to `atol=1e-8`. GD with line search matches to `atol=1e-5`. SGD
+   (`batch_size=1`, `lr=0.05`, 100 epochs) gets within `atol=5e-2`.
+   (A prototype of the planned code agreed with scikit-learn to about
+   `2e-8` for Newton, so `1e-6` leaves room.)
+3. **Invariants.**
+   - **Newton converges in under 10 iterations** on `binary_data`, for
+     every `alpha` above (the plan's check; the prototype took 3 to 6).
+   - **The log-likelihood never decreases**: `loss_history_` is
+     non-increasing for Newton and for GD with line search.
+   - **GD's step-size bound.** `∇²a ≤ 1/4`, so the loss is `L`-smooth with
+     `L = λ_max(AᵀA)/(4n) + α`. GD with a fixed `lr = 1.9/L` and no line
+     search has a non-increasing `loss_history_`.
+   - **Newton is IRLS.** One Newton step from a random `θ` with
+     `alpha = 0`, `line_search=False`, equals the weighted least-squares
+     solution `(AᵀWA)⁻¹AᵀWz` with `W = diag(μ(1 − μ))` and working response
+     `z = Aθ + (y − μ)/(μ(1 − μ))`, to `1e-10`.
+   - **Newton beats GD on iterations**: on the same data and start,
+     `n_iter_` for Newton is below a tenth of GD's.
+   - **Family identities.** `link(mean(η)) = η` to `1e-10` for `η` in
+     `[−30, 30]`; `Σ_{y∈{0,1}} b(y)exp(ηy − a(η)) = 1`; `log_partition` is
+     finite at `η = ±1000`.
+   - **Separable data** with `alpha = 0`: GD with line search makes
+     `‖coef_‖` keep growing with `max_iter` (100, 1000, 10 000 give
+     increasing norms), the non-existence of the MLE made visible.
+4. **Behaviour.** String labels work and `predict` returns them;
+   `classes_` is sorted; one class or three classes raise `ValueError`; an
+   unseen label in `score` raises `ValueError`; `predict_proba` rows sum to
+   1; `predict` agrees with `predict_proba[:, 1] > 0.5`; `score` equals
+   `accuracy_score(y, predict(X))`; inputs are not modified.
+
+## Code walkthrough
+
+*Added after implementation.*
+
+### Changes from the design
+
+*Added after implementation.*
