@@ -65,7 +65,7 @@ The full plan, schedule and per-module checklist live in
 |---|---|---|---|---|
 | 0 | Shared utilities (`core`) | done | | |
 | 1 | Linear regression (`linear`) | code and figure done; gate pending | [double descent](experiments/linear_double_descent.png) | |
-| 2 | GLMs (`glm`) | not started | | |
+| 2 | GLMs (`glm`) | design docs written | | |
 | 3 | Generative classifiers (`generative`) | not started | | |
 | 4 | Kernels and SVM (`svm`) | not started | | |
 | 5 | Neural network (`nn`) | not started | | |

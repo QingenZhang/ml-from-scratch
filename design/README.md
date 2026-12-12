@@ -55,3 +55,8 @@ derivation.
 | `mlfs/linear/lasso.py` | [linear/lasso.md](linear/lasso.md) | Done |
 | `mlfs/linear/lwr.py` | [linear/lwr.md](linear/lwr.md) | Done |
 | `experiments/linear_double_descent.py` | [experiments/linear_double_descent.md](experiments/linear_double_descent.md) | Done |
+| `mlfs/glm/base.py` | [glm/base.md](glm/base.md) | Not yet |
+| `mlfs/glm/logistic.py` | [glm/logistic.md](glm/logistic.md) | Not yet |
+| `mlfs/glm/softmax.py` | [glm/softmax.md](glm/softmax.md) | Not yet |
+| `mlfs/glm/poisson.py` (optional) | [glm/poisson.md](glm/poisson.md) | Not yet |
+| `experiments/glm_newton_vs_gd.py` | [experiments/glm_newton_vs_gd.md](experiments/glm_newton_vs_gd.md) | Not yet |
