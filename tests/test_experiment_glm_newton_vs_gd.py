@@ -30,9 +30,14 @@ def test_make_problem(kappa):
 def test_run_solvers_sequences_and_newton_matches_model():
     X, y = ex.make_problem(10, n=N)
     run = ex.run_solvers(X, y)
-    for r in run["solvers"].values():
+    for label, r in run["solvers"].items():
         assert len(r["gap"]) == len(r["evals"])
-        assert np.all(r["gap"] >= 0) and np.all(np.diff(r["gap"]) <= 0)
+        assert np.all(r["gap"] >= 0)
+        # Line search and Newton accept only strict decreases. Fixed-step GD has
+        # no such guard, so at round-off level its loss can rise by an ulp
+        # (1.1e-16 on a loss of about 0.6); allow a few ulps there.
+        slack = 1e-15 if label == ex.SOLVERS[0] else 0.0
+        assert np.all(np.diff(r["gap"]) <= slack)
         assert np.all(np.diff(r["evals"]) >= 1)  # at least one evaluation per iteration
         assert r["evals"][0] >= 1
     model = LogisticRegression().fit(X, y)

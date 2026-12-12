@@ -226,3 +226,8 @@ the fixed step.
 - The eigenvalue-ratio test draws `n = 2000` rather than 200: at `n = 200`
   the sample covariance of 10 features has a spread of about 2.5 even at
   `κ = 1`, from sampling noise alone.
+- The "gap is non-increasing" check allows rises of up to `1e-15` for
+  fixed-step GD. It has no strict-decrease guard, so once it reaches
+  round-off level its loss can tick up by one ulp (`1.1e-16`). That made
+  the first CI run fail on NumPy 2.5.5; locally the `1e-16` gap floor
+  happened to hide it. Line search and Newton are still checked strictly.
