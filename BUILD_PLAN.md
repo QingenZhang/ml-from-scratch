@@ -165,13 +165,13 @@ before cutting a later module.
 - [x] Specify the tests: the Tests section of each design doc below, to
   become `tests/test_<file>.py`
 - [x] Design doc (`design/`): purpose and structures.
-  Design: [`ols`](design/linear/ols.md), [`lms`](design/linear/lms.md),
+  Design: [`base`](design/linear/base.md), [`ols`](design/linear/ols.md), [`lms`](design/linear/lms.md),
   [`ridge`](design/linear/ridge.md), [`lasso`](design/linear/lasso.md),
   [`lwr`](design/linear/lwr.md) (optional)
 - [ ] Implement: `lms.py` (batch and stochastic gradient descent), `ols.py`
   (normal equations, QR, SVD), `ridge.py`, `lasso.py`, `lwr.py` (optional).
-  Done: `ols.py`, `lms.py`, `lwr.py`
-- [ ] Code walkthrough added to the design doc. Done: `ols`, `lms`, `lwr`
+  Done: `base.py` (shared plumbing), `ols.py`, `lms.py`, `lwr.py`
+- [ ] Code walkthrough added to the design doc. Done: `base`, `ols`, `lms`, `lwr`
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment: bias-variance and double-descent figure in `experiments/`
 - [ ] Record what surprised you
@@ -284,7 +284,7 @@ names.
 ml-from-scratch/
   mlfs/
     core/        optim.py  gradcheck.py  numerics.py  metrics.py  splits.py  kernels.py
-    linear/      lms.py  ols.py  ridge.py  lasso.py  lwr.py
+    linear/      base.py  lms.py  ols.py  ridge.py  lasso.py  lwr.py
     glm/         base.py  logistic.py  softmax.py  poisson.py
     generative/  gda.py  naive_bayes.py
     svm/         kernel_ridge.py  pegasos.py  smo.py

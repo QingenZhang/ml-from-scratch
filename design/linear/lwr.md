@@ -112,7 +112,7 @@ Attributes of a fitted `LocallyWeightedRegression`:
 ### Dependencies
 
 NumPy; `mlfs.core.kernels.squared_distances`; `mlfs.core.metrics.r2_score`;
-`mlfs.linear.ols.solve_svd`. Nothing depends on it.
+`mlfs.linear.base` (`check_Xy`, `add_intercept`); `mlfs.linear.ols.solve_svd`. Nothing depends on it.
 
 ## Tests
 
@@ -178,8 +178,8 @@ failing.
 
 ### `LocallyWeightedRegression`
 
-- `fit` copies `X` and `y` through `_check_Xy` and caches the design
-  `_A` (with the ones column from `lms._design`). Nothing is learned here.
+- `fit` copies `X` and `y` through `base.check_Xy` and caches the design
+  `_A` (with the ones column from `base.add_intercept`). Nothing is learned here.
 - `local_fit(x)` computes one row of weights and solves one weighted
   problem, then splits θ into `(coef, intercept)`.
 - `predict(X)` computes the full `(m, n)` weight matrix at once, then loops
@@ -203,4 +203,6 @@ failing.
 - Added internal helpers `_check_tau` (shared validation of `τ`),
   `LocallyWeightedRegression._check_query` (fitted and shape checks) and
   `._split` (θ to `(coef, intercept)`), and the cached design `_A`.
-- `fit_intercept` reuses `lms._design` instead of its own copy.
+- `fit_intercept` uses `base.add_intercept`, shared with `lms.py`. (It
+  first imported a private helper from `lms.py`; that moved to `base.py`
+  on 12 Dec 2026.)

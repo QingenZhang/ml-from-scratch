@@ -16,7 +16,7 @@ from typing import Optional
 import numpy as np
 
 from mlfs.core.optim import SGD, GradientDescent, Objective
-from mlfs.linear.ols import LinearModel, _check_Xy
+from mlfs.linear.base import LinearModel, add_intercept, check_Xy
 
 Array = np.ndarray
 
@@ -30,7 +30,7 @@ def squared_loss_objective(X, y) -> Objective:
     ones for an intercept). Every function slices by ``idx`` so SGD sees
     real minibatches.
     """
-    X, y = _check_Xy(X, y)
+    X, y = check_Xy(X, y)
 
     def rows(idx):
         return (X, y) if idx is None else (X[idx], y[idx])
@@ -49,14 +49,6 @@ def squared_loss_objective(X, y) -> Objective:
         return Xb.T @ Xb / Xb.shape[0]
 
     return Objective(loss, grad, hess, n_samples=X.shape[0])
-
-
-def _design(X, fit_intercept: bool) -> Array:
-    """``X`` with a leading column of ones (the notes' ``x_0 = 1``), or a float copy."""
-    X = np.array(X, dtype=float)
-    if not fit_intercept:
-        return X
-    return np.column_stack([np.ones(X.shape[0]), X])
 
 
 class LMSRegressor(LinearModel):
@@ -95,8 +87,8 @@ class LMSRegressor(LinearModel):
                    n_epochs=self.n_epochs, shuffle=self.shuffle, seed=self.seed)
 
     def fit(self, X, y, theta0=None) -> "LMSRegressor":
-        X, y = _check_Xy(X, y)
-        A = _design(X, self.fit_intercept)
+        X, y = check_Xy(X, y)
+        A = add_intercept(X, self.fit_intercept)
         d = A.shape[1]
         if theta0 is None:
             theta0 = np.zeros(d)

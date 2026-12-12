@@ -16,8 +16,8 @@ import numpy as np
 
 from mlfs.core.kernels import squared_distances
 from mlfs.core.metrics import r2_score
-from mlfs.linear.lms import _design
-from mlfs.linear.ols import _check_Xy, solve_svd
+from mlfs.linear.base import add_intercept, check_Xy
+from mlfs.linear.ols import solve_svd
 
 Array = np.ndarray
 
@@ -67,8 +67,8 @@ class LocallyWeightedRegression:
 
     def fit(self, X, y) -> "LocallyWeightedRegression":
         """Store copies of the training data; nothing else to learn."""
-        self.X_, self.y_ = _check_Xy(X, y)
-        self._A = _design(self.X_, self.fit_intercept)
+        self.X_, self.y_ = check_Xy(X, y)
+        self._A = add_intercept(self.X_, self.fit_intercept)
         return self
 
     def _check_query(self, X) -> Array:

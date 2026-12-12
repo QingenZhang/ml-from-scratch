@@ -88,7 +88,7 @@ scikit-learn so the tests can compare directly.
   returns `self`. If `max_iter` sweeps pass without meeting `tol`, it
   sets `converged_ = False` and issues a `RuntimeWarning` rather than
   raising. Raises `ValueError` if `coef_init` has the wrong length.
-- `predict(X)`, `score(X, y)`: inherited from `LinearModel`.
+- `predict(X)`, `score(X, y)`: inherited from `base.LinearModel`.
 
 #### `lasso_path(X, y, alphas=None, n_alphas=100, eps=1e-3, fit_intercept=True, max_iter=1000, tol=1e-4)`
 
@@ -142,7 +142,7 @@ Fitted attributes of `Lasso`:
 
 ### Dependencies
 
-NumPy; `mlfs.linear.ols` (`LinearModel`, `center_data`). No use of
+NumPy; `mlfs.linear.base` (`LinearModel`, `center_data`). No use of
 `optim`: the objective is not differentiable, which is the reason this file
 has its own solver.
 

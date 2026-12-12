@@ -96,13 +96,12 @@ update is `θ ← θ − (lr/n)·Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾`: 
   and stores the fitted attributes below. Returns `self`. Raises
   `FloatingPointError` (from `optim`) if the loss diverges, which is what a
   too-large `lr` does, and `ValueError` if `theta0` has the wrong length.
-- `predict(X)`, `score(X, y)`: inherited from `LinearModel`.
+- `predict(X)`, `score(X, y)`: inherited from `base.LinearModel`.
 
 #### Internal helpers
 
 | Helper | What it does |
 |---|---|
-| `_design(X, fit_intercept)` | Returns `X` with a leading column of ones prepended, or a float copy of `X` |
 | `LMSRegressor._make_optimiser()` | Builds the `GradientDescent` or `SGD` instance from the constructor arguments |
 
 ### Classes and data structures
@@ -130,7 +129,8 @@ Fitted attributes of `LMSRegressor`:
 ### Dependencies
 
 NumPy; `mlfs.core.optim` (`Objective`, `GradientDescent`, `SGD`);
-`mlfs.linear.ols.LinearModel` for `predict` and `score`. Used by the tests
+`mlfs.linear.base` (`LinearModel` for `predict` and `score`, `check_Xy`,
+`add_intercept` for the ones column). It does not import `ols.py`. Used by the tests
 and the understanding gate; no later module depends on it (Module 2's GLMs
 build their own objectives in the same pattern).
 
@@ -192,10 +192,10 @@ the full-data value. The gradient `Xᵀ(Xθ − y)/n` is the notes'
 `Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾` divided by `n`. The Hessian does not depend on
 θ, because the loss is exactly quadratic.
 
-### `_design`
+### The ones column (`base.add_intercept`)
 
-Prepends a column of ones, the notes' `x₀ = 1`, so that `θ₀` is the
-intercept and the same update rule fits it. `lwr.py` reuses this helper.
+`fit` prepends a column of ones with `base.add_intercept`, the notes'
+`x₀ = 1`, so that `θ₀` is the intercept and the same update rule fits it.
 
 ### `LMSRegressor.fit`
 
@@ -233,5 +233,7 @@ which is the notes' LMS rule with `α = lr`.
 
 ### Changes from the design
 
-None to the interface. The "smaller step gets closer" test uses 200 epochs
+The ones-column helper (`_design`) and the base class moved to `base.py`
+(12 Dec 2026), so this file no longer imports `ols.py`. Otherwise no
+changes to the interface. The "smaller step gets closer" test uses 200 epochs
 for both runs, so that the slower run has time to reach its noise floor.

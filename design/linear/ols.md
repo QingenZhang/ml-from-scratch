@@ -12,9 +12,9 @@ the three solvers agree on well-conditioned data and come apart on
 ill-conditioned data, because the normal equations square the condition number
 (κ(XᵀX) = κ(X)²) while QR and SVD work on X directly.
 
-This file also holds the small base class that every Module 1 model shares
-(intercept handling and `predict`), so `lms.py`, `ridge.py`, `lasso.py` and
-`lwr.py` import it from here.
+The shared plumbing (input checks, intercept handling, `predict` and
+`score`) lives in [`base.py`](base.md); `LinearRegression` inherits
+`LinearModel` from there.
 
 Callers: `tests/test_ols.py`, the other Module 1 files, and the Module 1
 experiment, whose double-descent figure needs the minimum-norm least-squares
@@ -30,15 +30,6 @@ vector), and sparse inputs.
 ### Public interface
 
 ```python
-class LinearModel:                        # base class, not used directly
-    coef_: np.ndarray                     # (p,)
-    intercept_: float
-    def predict(self, X) -> np.ndarray: ...
-    def score(self, X, y) -> float: ...
-
-def center_data(X, y, fit_intercept=True)
-    -> tuple[np.ndarray, np.ndarray, np.ndarray, float]   # Xc, yc, x_mean, y_mean
-
 def solve_normal(X, y) -> np.ndarray
 def solve_qr(X, y) -> np.ndarray
 def solve_svd(X, y, rcond=None) -> tuple[np.ndarray, int, np.ndarray]  # coef, rank, s
@@ -49,33 +40,6 @@ class LinearRegression(LinearModel):
 ```
 
 ### Class and function reference
-
-#### `LinearModel` (class)
-
-The shared base for every Module 1 regressor: a model whose prediction is
-`X @ coef_ + intercept_`. Subclasses only have to set `coef_` and
-`intercept_` in `fit`. It is not meant to be instantiated on its own.
-
-- `predict(X)`: returns `X @ coef_ + intercept_`, shape `(n,)`. Raises
-  `RuntimeError` if called before `fit`, and `ValueError` if `X` does not
-  have `p` columns.
-- `score(X, y)`: R² of the predictions, via `mlfs.core.metrics.r2_score`,
-  so `cross_val_score` and the experiment can use any Module 1 model the
-  same way.
-
-#### `center_data(X, y, fit_intercept=True)`
-
-Removes the column means of `X` and the mean of `y`, so the slope can be
-solved without an intercept column and the intercept recovered afterwards
-as `ȳ − x̄ᵀβ`. This is how scikit-learn handles the intercept for OLS, ridge
-and lasso, and it keeps the intercept out of the ridge and lasso penalties.
-
-- **Arguments:** `X`, `(n, p)`; `y`, `(n,)`; `fit_intercept`, if `False`
-  the data are returned as float copies with zero means reported.
-- **Returns:** `(Xc, yc, x_mean, y_mean)`: centred copies, the `(p,)`
-  column means and the scalar mean of `y`.
-- **Raises:** `ValueError` if `X` is not 2-D, `y` is not 1-D, or their
-  lengths differ.
 
 #### `solve_normal(X, y)`
 
@@ -124,16 +88,13 @@ closed form by the chosen solver.
 - `__init__(solver="svd", fit_intercept=True, rcond=None)`: `solver` is
   `"normal"`, `"qr"` or `"svd"`; `rcond` is passed to `solve_svd` and
   ignored otherwise. Raises `ValueError` for an unknown solver.
-- `fit(X, y)`: centres the data, calls the chosen solver, sets `coef_`,
+- `fit(X, y)`: centres the data with `base.center_data`, calls the chosen solver, sets `coef_`,
   `intercept_`, `rank_` and `singular_values_`, and returns `self`.
   Raises what the solver raises.
 
 #### Internal helpers
 
-| Helper | What it does |
-|---|---|
-| `_check_Xy(X, y)` | Converts to float arrays and checks shapes; shared by every Module 1 `fit` |
-| `LinearModel._check_fitted()` | Raises `RuntimeError` if `coef_` is not set |
+None. Input checks and centring come from `base.py`.
 
 ### Classes and data structures
 
@@ -152,7 +113,7 @@ Invariant between calls: `predict` depends only on `coef_` and
 
 ### Contracts
 
-- Inputs are never modified; `center_data` returns copies.
+- Inputs are never modified; `base.center_data` returns copies.
 - The loss convention is an average, `½·mean(residual²)`, matching
   `mlfs.core.optim`. It does not change the OLS solution, but it fixes the
   scale of the loss reported by `lms.py`.
@@ -163,9 +124,9 @@ Invariant between calls: `predict` depends only on `coef_` and
 ### Dependencies
 
 NumPy; `mlfs.core.numerics` (`cholesky_solve`, `solve_triangular`);
-`mlfs.core.metrics.r2_score`. Used by `lms.py`, `ridge.py`, `lasso.py`,
-`lwr.py` (the `LinearModel` base and `center_data`) and by the Module 1
-experiment.
+`mlfs.linear.base` (`LinearModel`, `center_data`, `check_Xy`). Used by
+`lwr.py` (`solve_svd`, for its weighted solves) and by the Module 1
+experiment. No other Module 1 file imports it.
 
 ## Tests
 
@@ -205,15 +166,10 @@ moves by about κ² times the residual and hides the solver error.
 
 ## Code walkthrough
 
-### `_check_Xy` and `center_data`
+### Centring (from `base.py`)
 
-`_check_Xy` is the one entry point every Module 1 `fit` goes through. It
-uses `np.array(..., dtype=float)`, which always copies, so nothing
-downstream can modify the caller's arrays, then checks that `X` is 2-D,
-`y` is 1-D and the lengths agree.
-
-`center_data` subtracts the column means of `X` and the mean of `y`. After
-centring, the least-squares intercept is zero, so the solvers only see the
+Every solver starts from `base.center_data`, which subtracts the column
+means of `X` and the mean of `y`. After centring, the least-squares intercept is zero, so the solvers only see the
 slope problem. `fit` then sets `intercept_ = ȳ − x̄ᵀβ`, which puts the
 fitted plane through the point of means. With `fit_intercept=False` the
 means are reported as zero, so the same formula gives an intercept of 0.
@@ -262,12 +218,9 @@ component along a dropped direction of `V` changes `‖β‖` but not `Xβ`, and
 leaving it out gives the shortest β. The default `rcond` is NumPy's
 `lstsq` default, `max(n, p) · eps`.
 
-### `LinearModel` and `LinearRegression`
+### `LinearRegression`
 
-`LinearModel.predict` checks that `fit` has run (by looking for `coef_`)
-and that `X` has `p` columns, then returns `X @ coef_ + intercept_`.
-`score` is R² through `metrics.r2_score`.
-
+`predict` and `score` are inherited from `base.LinearModel`.
 `LinearRegression.fit` centres, dispatches on `solver`, and stores
 `coef_`, `intercept_`, `rank_` and `singular_values_`. Only the SVD
 solver measures the rank. The other two either succeed (rank `p`) or raise.
@@ -279,6 +232,10 @@ solver measures the rank. The other two either succeed (rank `p`) or raise.
   dimension. The test checks this.
 - Added a test that a duplicated column makes `solve_qr` raise, which
   exercises the diagonal check directly.
+- `LinearModel`, `center_data` and the input check (then `_check_Xy`)
+  were first designed into this file, which made `lms.py` and `lwr.py`
+  import from OLS without using it. They moved to `base.py` (12 Dec 2026);
+  see [base.md](base.md).
 - The conditioning test uses the fixtures in `tests/conftest.py`
   (`reg_data`, `ill_data`, `wide_data`), which `test_lms.py` and later
   Module 1 tests share.

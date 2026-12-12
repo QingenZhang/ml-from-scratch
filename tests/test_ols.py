@@ -3,8 +3,8 @@ import pytest
 from sklearn.linear_model import LinearRegression as SkLinearRegression
 
 from mlfs.core.gradcheck import check_grad
-from mlfs.linear.ols import (LinearRegression, center_data, solve_normal, solve_qr,
-                             solve_svd)
+from mlfs.linear.base import center_data
+from mlfs.linear.ols import LinearRegression, solve_normal, solve_qr, solve_svd
 
 SOLVERS = ["normal", "qr", "svd"]
 

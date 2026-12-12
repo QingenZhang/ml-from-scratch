@@ -4,11 +4,12 @@ from sklearn.linear_model import LinearRegression as SkLinearRegression
 
 from mlfs.core.gradcheck import check_grad
 from mlfs.core.optim import Newton
-from mlfs.linear.lms import LMSRegressor, _design, squared_loss_objective
+from mlfs.linear.base import add_intercept
+from mlfs.linear.lms import LMSRegressor, squared_loss_objective
 
 
 def largest_eig(X):
-    A = _design(X, True)
+    A = add_intercept(X, True)
     return np.linalg.eigvalsh(A.T @ A / len(A))[-1]
 
 
@@ -19,7 +20,7 @@ def ols_loss(X, y):
 
 def test_gradient_check_full_and_minibatch(rng, reg_data):
     X, y, _ = reg_data
-    A = _design(X, True)
+    A = add_intercept(X, True)
     obj = squared_loss_objective(A, y)
     theta = rng.normal(size=A.shape[1])
     assert check_grad(lambda t: obj.loss(t, None), lambda t: obj.grad(t, None), theta)
@@ -65,7 +66,7 @@ def test_batch_diverges_above_2_over_L(reg_data):
 
 def test_newton_solves_in_one_step(reg_data):
     X, y, _ = reg_data
-    A = _design(X, True)
+    A = add_intercept(X, True)
     res = Newton().minimize(squared_loss_objective(A, y), np.zeros(A.shape[1]))
     ref = SkLinearRegression().fit(X, y)
     assert res.n_iter == 1
