@@ -98,3 +98,14 @@ def test_errors_and_inputs_unchanged(data3d):
     X[0, 0] = 99.0  # the model keeps its own copy
     assert model.X_[0, 0] == X0[0, 0]
     assert 0 < model.score(X0, y0) <= 1
+
+
+def test_without_intercept_matches_weighted_sklearn(rng, data3d):
+    X, y = data3d
+    Q = rng.normal(size=(5, 3))
+    ours = LocallyWeightedRegression(tau=1.0, fit_intercept=False).fit(X, y).predict(Q)
+    ref = [SkLinearRegression(fit_intercept=False)
+           .fit(X, y, sample_weight=notes_weights(X, q, 1.0)).predict(q[None])[0] for q in Q]
+    np.testing.assert_allclose(ours, ref, atol=1e-6)
+    coef, b = LocallyWeightedRegression(tau=1.0, fit_intercept=False).fit(X, y).local_fit(Q[0])
+    assert b == 0.0 and coef.shape == (3,)

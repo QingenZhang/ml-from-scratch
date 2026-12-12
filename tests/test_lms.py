@@ -112,3 +112,19 @@ def test_errors_and_inputs_unchanged(reg_data):
     np.testing.assert_array_equal(X, X0)
     np.testing.assert_array_equal(y, y0)
     np.testing.assert_array_equal(t0, t_copy)
+
+
+def test_default_lr_diverges_on_uncentred_features(reg_data):
+    # The ones column makes the problem ill-conditioned when features have a
+    # large mean: L grows to about 1 + mean^2 * p, so lr=0.1 exceeds 2/L.
+    X, y, _ = reg_data
+    Xs = X + 3.0
+    assert 0.1 > 2.0 / largest_eig(Xs)
+    with pytest.raises(FloatingPointError), np.errstate(over="ignore", invalid="ignore"):
+        LMSRegressor().fit(Xs, y)
+    # line search, or centring the features, fixes it
+    ref = SkLinearRegression().fit(Xs, y)
+    ls = LMSRegressor(line_search=True, lr=1.0, max_iter=20000, tol=1e-8).fit(Xs, y)
+    np.testing.assert_allclose(ls.coef_, ref.coef_, atol=1e-4)
+    centred = LMSRegressor().fit(Xs - Xs.mean(axis=0), y)
+    np.testing.assert_allclose(centred.coef_, ref.coef_, atol=1e-6)

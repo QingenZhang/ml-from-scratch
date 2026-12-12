@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-from sklearn.linear_model import LogisticRegression
 
 from mlfs.core.gradcheck import check_grad
 from mlfs.core.optim import SGD, GradientDescent, Newton, Objective
@@ -78,7 +77,7 @@ def test_newton_solves_quadratic_in_one_step(rng):
     np.testing.assert_allclose(res.x, w_star, rtol=1e-8)
 
 
-def test_newton_logistic_regression_matches_sklearn(rng):
+def test_newton_logistic_regression_matches_sklearn(rng, sk_logistic):
     X = rng.normal(size=(300, 3))
     w_true = np.array([1.0, -2.0, 0.5])
     y = (rng.random(300) < 1 / (1 + np.exp(-X @ w_true))).astype(float)
@@ -89,8 +88,8 @@ def test_newton_logistic_regression_matches_sklearn(rng):
     assert res.converged and res.n_iter < 10
     assert is_nonincreasing(res.loss_history)
 
-    ref = LogisticRegression(C=np.inf, fit_intercept=False, tol=1e-12,
-                             max_iter=10_000).fit(X, y)
+    ref = sk_logistic(C=np.inf, fit_intercept=False, tol=1e-12,
+                      max_iter=10_000).fit(X, y)
     np.testing.assert_allclose(res.x, ref.coef_.ravel(), atol=1e-6)
 
 

@@ -1,3 +1,5 @@
+import inspect
+
 import numpy as np
 import pytest
 
@@ -40,3 +42,29 @@ def wide_data(rng):
     X = rng.normal(size=(20, 50))
     y = rng.normal(size=20)
     return X, y
+
+
+# ------------------------------------------- scikit-learn version compatibility
+
+
+@pytest.fixture
+def sk_logistic():
+    """Factory for scikit-learn's LogisticRegression that works across versions.
+
+    ``sk_logistic(C=np.inf, **kwargs)``: ``C`` is the inverse penalty strength
+    (``np.inf`` means unpenalised). scikit-learn 1.10 deprecated ``C`` in favour
+    of ``alpha = 1 / C`` and removes ``C`` in 1.14; this passes whichever the
+    installed version takes. Other keyword arguments go straight through.
+    """
+    from sklearn.linear_model import LogisticRegression
+
+    takes_alpha = "alpha" in inspect.signature(LogisticRegression).parameters
+
+    def make(C=np.inf, **kwargs):
+        if takes_alpha:
+            return LogisticRegression(alpha=0.0 if np.isinf(C) else 1.0 / C, **kwargs)
+        if np.isinf(C):
+            return LogisticRegression(penalty=None, **kwargs)
+        return LogisticRegression(C=C, **kwargs)
+
+    return make

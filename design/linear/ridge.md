@@ -27,6 +27,14 @@ per-feature penalties, and iterative solvers.
 
 ## Structures
 
+### Notation
+
+| Code | Notes (9.1, 9.4) | Meaning |
+|---|---|---|
+| `coef_` (β in this doc) | `θ` (slope) | Penalised slope |
+| `alpha` | `λ` in `J(θ) + λ·R(θ)`, `R(θ) = ½‖θ‖²` | With `J` the averaged loss `½·mean(residual²)`, `alpha = n·λ`, because scikit-learn's ridge uses a sum of squares. Not the notes' `α`, which is a learning rate |
+| `p` | `d` | Number of features |
+
 ### Public interface
 
 ```python
@@ -58,7 +66,7 @@ centred (no intercept).
   `np.linalg.LinAlgError` from the Cholesky solver if `alpha = 0` and X is
   rank-deficient. With `alpha = 0` the SVD solver returns the
   minimum-norm least-squares solution (it inverts only nonzero singular
-  values, as `ols.solve_svd` does).
+  values, as `base.solve_svd` does).
 
 #### `Ridge` (class)
 
@@ -164,9 +172,9 @@ Each component of `y` along a left singular vector is multiplied by
 small `s` ridge's factor goes to zero instead of blowing up, and it is
 never more than `1 / (2√α)`. Singular values below the cutoff are dropped,
 so at `α = 0` the formula becomes `1/s` on the kept directions: the
-minimum-norm solution, matching `ols.solve_svd`. The cutoff is written
-here rather than imported from `ols.py`, so `ridge.py` depends only on
-`base` and `core.numerics`.
+minimum-norm solution, matching `base.solve_svd`. The cutoff is written
+here rather than calling `base.solve_svd`, because ridge needs the
+factors themselves; `ridge.py` depends only on `base` and `core.numerics`.
 
 ### `Ridge`
 
@@ -179,5 +187,5 @@ and nothing else; a test checks this.
 
 - `Ridge.__init__` validates `alpha` and `solver` itself, so a bad value
   fails at construction rather than at `fit`.
-- The SVD cutoff is a local line instead of a call into `ols.py`, to keep
-  the model files independent (the reason `base.py` exists).
+- The SVD cutoff is a local line, the same rule as `base.solve_svd`, because
+  the ridge formula needs `s` and `U` themselves rather than a solution.

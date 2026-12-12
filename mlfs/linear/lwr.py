@@ -16,8 +16,7 @@ import numpy as np
 
 from mlfs.core.kernels import squared_distances
 from mlfs.core.metrics import r2_score
-from mlfs.linear.base import add_intercept, check_Xy
-from mlfs.linear.ols import solve_svd
+from mlfs.linear.base import add_intercept, check_Xy, solve_svd
 
 Array = np.ndarray
 

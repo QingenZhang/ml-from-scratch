@@ -25,6 +25,15 @@ weighting), choosing `τ` (use `cross_val_score`), and fast neighbour search.
 
 ## Structures
 
+### Notation
+
+| Code | Notes (1.4) | Meaning |
+|---|---|---|
+| `tau` | `τ` | Bandwidth |
+| `lwr_weights` row `j` | `w⁽ⁱ⁾` for query `x` | Rescaled so the largest is 1; the solution does not change |
+| `local_fit(x)` → `(coef, intercept)` | `θ` at query `x` | `intercept` is `θ₀` (ones column) |
+| `p` | `d` | Number of features |
+
 ### Public interface
 
 ```python
@@ -70,7 +79,7 @@ The LWR model. It does not inherit `LinearModel`, because it has no single
   "non-parametric" means here.
 - `local_fit(x)`: the weighted least-squares line for one query point `x`
   of shape `(p,)`. Solves `min_θ Σᵢ w⁽ⁱ⁾ (θᵀx⁽ⁱ⁾ − y⁽ⁱ⁾)²` by scaling each row of
-  the design and of `y` by `√w⁽ⁱ⁾` and calling `ols.solve_svd`. The SVD
+  the design and of `y` by `√w⁽ⁱ⁾` and calling `base.solve_svd`. The SVD
   route returns the minimum-norm solution when the effective weights leave
   the local problem rank-deficient (small `τ`), instead of failing.
   Returns `(coef, intercept)`.
@@ -86,7 +95,7 @@ The LWR model. It does not inherit `LinearModel`, because it has no single
 
 | Helper | What it does |
 |---|---|
-| `_solve_weighted(A, y, w, rcond)` | Weighted least squares via `ols.solve_svd(√w · A, √w · y)`; shared by `local_fit` and `predict` |
+| `_solve_weighted(A, y, w, rcond)` | Weighted least squares via `base.solve_svd(√w · A, √w · y)`; shared by `local_fit` and `predict` |
 | `_check_tau(tau)` | Raises `ValueError` unless `tau > 0`; shared by the class and `lwr_weights` |
 | `LocallyWeightedRegression._check_query(X)` | Raises `RuntimeError` before `fit` and `ValueError` on a wrong column count |
 | `LocallyWeightedRegression._split(theta)` | Splits θ into `(coef, intercept)` |
@@ -112,7 +121,7 @@ Attributes of a fitted `LocallyWeightedRegression`:
 ### Dependencies
 
 NumPy; `mlfs.core.kernels.squared_distances`; `mlfs.core.metrics.r2_score`;
-`mlfs.linear.base` (`check_Xy`, `add_intercept`); `mlfs.linear.ols.solve_svd`. Nothing depends on it.
+`mlfs.linear.base` (`check_Xy`, `add_intercept`, `solve_svd`). Nothing depends on it.
 
 ## Tests
 
@@ -139,7 +148,10 @@ so the reference is a weighted `LinearRegression` at each query point.
      `lwr_weights` rows each have a maximum of exactly 1.
    - Non-linear data: on `y = sin(x) + noise`, LWR with `τ = 0.5` has lower
      test MSE than OLS.
-4. **Errors.** `tau ≤ 0` raises `ValueError`; `predict` before `fit`
+4. **No intercept.** With `fit_intercept=False`, predictions match a
+   weighted `LinearRegression(fit_intercept=False)` per query, and
+   `local_fit` returns an intercept of exactly 0.
+5. **Errors.** `tau ≤ 0` raises `ValueError`; `predict` before `fit`
    raises `RuntimeError`; a query with the wrong number of columns raises
    `ValueError`; inputs are not modified.
 
@@ -171,7 +183,7 @@ theta, _, _ = solve_svd(A * sw[:, None], y * sw, rcond)
 
 `Σ wᵢ (aᵢᵀθ − yᵢ)² = ‖√W (Aθ − y)‖²`, so scaling each row by `√wᵢ`
 turns weighted least squares into ordinary least squares. The SVD solver
-from `ols.py` then handles the case where only a few weights are
+from `base.py` then handles the case where only a few weights are
 non-negligible and the local problem is rank-deficient (small `τ`). There
 it returns the minimum-norm line through the nearby points instead of
 failing.

@@ -8,8 +8,9 @@ Derivation: none (plumbing shared by the Module 1 models)
 
 The small pieces every Module 1 regressor needs and none of them owns:
 input checking, the two ways of handling an intercept (centring the data,
-or prepending a column of ones), and the `predict` and `score` methods of a
-model whose prediction is `X @ coef_ + intercept_`.
+or prepending a column of ones), the `predict` and `score` methods of a
+model whose prediction is `X @ coef_ + intercept_`, and `solve_svd`, the
+minimum-norm least-squares solve that both OLS and LWR use.
 
 These used to live in `ols.py` (and the ones column in `lms.py`), which
 made `lms.py` and `lwr.py` import from files whose algorithms they do not
@@ -18,13 +19,16 @@ it really uses:
 
 | File | Depends on |
 |---|---|
-| `ols.py` | `base`, `core.numerics`, `core.metrics` (through `base`) |
+| `ols.py` | `base`, `core.numerics` |
 | `lms.py` | `base`, `core.optim` |
-| `lwr.py` | `base`, `ols.solve_svd` (weighted least squares is solved by SVD), `core.kernels` |
-| `ridge.py`, `lasso.py` | `base` (planned) |
+| `lwr.py` | `base` (including `solve_svd`), `core.kernels`, `core.metrics` |
+| `ridge.py` | `base`, `core.numerics` |
+| `lasso.py` | `base` |
 
-Out of scope: anything algorithmic. A function that solves or optimises
-something belongs in the model's own file.
+No model file imports another model file.
+
+Out of scope: model-specific algorithms. A solver lives here only when
+more than one model file needs it (so far, only `solve_svd`).
 
 ## Structures
 
@@ -35,6 +39,7 @@ def check_Xy(X, y) -> tuple[np.ndarray, np.ndarray]
 def add_intercept(X, fit_intercept=True) -> np.ndarray
 def center_data(X, y, fit_intercept=True)
     -> tuple[np.ndarray, np.ndarray, np.ndarray, float]   # Xc, yc, x_mean, y_mean
+def solve_svd(X, y, rcond=None) -> tuple[np.ndarray, int, np.ndarray]  # coef, rank, s
 
 class LinearModel:                        # base class, not used directly
     coef_: np.ndarray                     # (p,)
@@ -78,6 +83,21 @@ lasso penalties, as in scikit-learn.
   column means and the scalar mean of `y`.
 - **Raises:** as `check_Xy`.
 
+#### `solve_svd(X, y, rcond=None)`
+
+Factorises `X = U S Vᵀ` (thin SVD) and returns `β = V S⁺ Uᵀy`, where `S⁺`
+inverts the singular values above `rcond · s_max` and zeroes the rest. For a
+full-rank X this is the least-squares solution; for a rank-deficient X,
+including `p > n`, it is the **minimum-norm** least-squares solution.
+Used by `ols.LinearRegression(solver="svd")` (and re-exported from
+`ols.py` under the same name), by `lwr.py` for its weighted solves, and by
+the double-descent experiment through `LinearRegression`.
+
+- **Arguments:** `X`, `(n, p)`; `y`, `(n,)`; `rcond`, the relative cutoff,
+  default `max(n, p) · machine epsilon` (NumPy's `lstsq` default).
+- **Returns:** `(β, rank, s)`: the `(p,)` solution, the number of singular
+  values kept, and all singular values, largest first.
+
 #### `LinearModel` (class)
 
 The base for every Module 1 regressor whose prediction is
@@ -104,8 +124,7 @@ because it has no single `coef_`.
 
 ### Dependencies
 
-NumPy and `mlfs.core.metrics.r2_score`. Used by `ols.py`, `lms.py` and
-`lwr.py`, and planned for `ridge.py` and `lasso.py`.
+NumPy and `mlfs.core.metrics.r2_score`. Used by every Module 1 file.
 
 ## Tests
 
@@ -123,8 +142,12 @@ NumPy and `mlfs.core.metrics.r2_score`. Used by `ols.py`, `lms.py` and
   hand it returns `X @ coef_ + intercept_`, and `score` returns 1.0 on
   data it predicts exactly.
 
-The models' own tests (`test_ols.py`, `test_lms.py`, `test_lwr.py`) cover
-the same code again through `fit` and `predict`.
+`solve_svd` is tested in `tests/test_ols.py` (minimum norm on wide data,
+agreement with `pinv`). `tests/test_linear_cross_val.py` checks that every
+Module 1 model (OLS, LMS, ridge, lasso and LWR, each set up to reproduce
+OLS) works with `core.splits.cross_val_score` and gives scikit-learn's
+fold scores. The models' own tests cover the rest again through `fit` and
+`predict`.
 
 ## Code walkthrough
 
@@ -145,8 +168,13 @@ All four pieces were moved without change in behaviour: `check_Xy` was
   predicting, then checks the column count, so a model fitted on `p`
   features fails loudly on `p − 1` instead of broadcasting.
 
+**`solve_svd`** was moved here from `ols.py` on 12 Dec 2026, unchanged, so
+that `lwr.py` no longer imports a model file. Its walkthrough is in
+[ols.md](ols.md), under `solve_svd`.
+
 ### Changes from the design
 
 None: this doc was written before the move, and the move is mechanical.
+`solve_svd` was added later, for the reason above.
 `check_Xy` and `add_intercept` lost their leading underscores because they
 are now imported across files.
