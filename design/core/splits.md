@@ -3,7 +3,7 @@
 Status: Walkthrough done
 Module: 0, shared utilities
 Used by: every module's experiments (held-out error, learning curves),
-module 1 (choosing the ridge and lasso penalty), module 6 (comparing
+module 1 (choosing the ridge and lasso penalty), module 7 (comparing
 out-of-bag error with held-out error)
 
 ## Purpose

@@ -62,11 +62,11 @@ The full plan, schedule and per-module checklist live in
 | 2 | GLMs (`glm`) | not started | | |
 | 3 | Generative classifiers (`generative`) | not started | | |
 | 4 | Kernels and SVM (`svm`) | not started | | |
-| 5 | Decision trees (`tree`) | not started | | |
-| 6 | Ensembles (`ensemble`) | not started | | |
-| 7 | Clustering and EM (`mixture`) | not started | | |
-| 8 | PCA (`decomp`) | not started | | |
-| 9 | Neural network (`nn`) | not started | | |
+| 5 | Neural network (`nn`) | not started | | |
+| 6 | Decision trees (`tree`) | not started | | |
+| 7 | Ensembles (`ensemble`) | not started | | |
+| 8 | Clustering and EM (`mixture`) | not started | | |
+| 9 | PCA and ICA (`decomp`) | not started | | |
 
 ### Module 0: what broke
 

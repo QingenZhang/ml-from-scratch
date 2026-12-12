@@ -2,9 +2,9 @@
 
 Status: Walkthrough done
 Module: 0, shared utilities
-Used by: module 4 (kernel ridge, kernel SVM by SMO), module 8 (kernel PCA),
-the Gaussian-process stretch item; `squared_distances` also suits k-means
-(module 7)
+Used by: module 4 (kernel ridge, kernel SVM by SMO), module 9 (kernel PCA,
+optional), the Gaussian-process stretch item; `squared_distances` also suits
+k-means (module 8)
 
 ## Purpose
 
