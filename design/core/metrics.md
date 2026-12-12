@@ -80,7 +80,7 @@ predicting the mean.
 
 | Helper | What it does |
 |---|---|
-| `_check_pair(y_true, y_pred)` | Converts both to arrays and raises `ValueError` unless `y_true` is 1-d, non-empty and as long as `y_pred` |
+| `_check_pair(y_true, y_pred, pred_1d=True)` | Converts both to arrays and raises `ValueError` unless `y_true` is 1-d, non-empty and as long as `y_pred`, and (when `pred_1d`) `y_pred` is 1-d too; `log_loss` passes `pred_1d=False` |
 
 ### Classes and data structures
 
@@ -89,7 +89,9 @@ None: plain functions returning Python floats.
 ### Contracts
 
 - `y_true` and `y_pred` are 1-d arrays of the same length; a length
-  mismatch, a 2-d target or an empty input raises `ValueError`.
+  mismatch, a 2-d target, a 2-d prediction (including an `(n, 1)`
+  column) or an empty input raises `ValueError`. The one exception is
+  `log_loss`'s `proba`, which may be `(n, K)`.
 - **`accuracy_score`** compares labels with `==`, so labels can be any type.
 - **`log_loss`** takes probabilities, not labels, in one of two layouts:
   - **binary:** `proba` is 1-d, the probability of class 1, and `y_true` is
@@ -119,19 +121,23 @@ threshold); accuracy is 1 for a perfect prediction and works with string
 labels; binary log-loss equals multiclass log-loss with `[1 - p, p]`
 columns; log-loss of a confident wrong answer is finite; R² is 1 for a
 perfect fit, 0 for predicting the mean, negative for a bad fit, and follows
-the constant-target rule; and mismatched lengths raise.
+the constant-target rule; mismatched lengths raise; and an `(n, 1)`
+column prediction raises for accuracy, MSE and R² instead of
+broadcasting.
 
 ## Code walkthrough
 
 ### `_check_pair`: shared validation
 
 Converts both inputs with `np.asarray` and raises `ValueError` if `y_true`
-is not 1-d, is empty, or has a different length from `y_pred`. It checks
-`len(y_pred)` rather than its full shape because `log_loss` legitimately
-takes a 2-d `proba`; the metrics that need a 1-d prediction check that
-themselves (or rely on broadcasting failing loudly). Without this check,
-NumPy broadcasting would silently compare a `(n,)` array with an `(n, 1)`
-one and return the mean of an `(n, n)` matrix.
+is not 1-d, is empty, or has a different length from `y_pred`, and, by
+default, if `y_pred` is not 1-d. `log_loss` legitimately takes a 2-d
+`proba`, so it passes `pred_1d=False` and checks its own layout. Without
+the 1-d check, NumPy broadcasting silently combines a `(n,)` array with an
+`(n, 1)` one into an `(n, n)` matrix: a perfect column prediction of
+`[1, 2, 3]` used to score MSE 1.33 and R² −5. Broadcasting does not fail
+loudly here, which is why the check is in the shared helper rather than
+left to each metric.
 
 ### `accuracy_score`
 
@@ -185,4 +191,8 @@ comparisons with it never hit a NaN.
 
 ### Changes from the design
 
-None.
+- 12 Dec 2026: `mean_squared_error` and `r2_score` did not check that
+  `y_pred` is 1-d, so an `(n, 1)` column broadcast to `(n, n)` and gave a
+  wrong score with no error. The 1-d check moved from `accuracy_score`
+  into `_check_pair` (with `pred_1d=False` for `log_loss`), so every
+  label or value metric now rejects it.

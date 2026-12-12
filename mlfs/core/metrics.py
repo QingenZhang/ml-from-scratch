@@ -11,8 +11,13 @@ import numpy as np
 Array = np.ndarray
 
 
-def _check_pair(y_true, y_pred) -> tuple[Array, Array]:
-    """Return both as arrays after checking they are 1-d, non-empty, same length."""
+def _check_pair(y_true, y_pred, pred_1d: bool = True) -> tuple[Array, Array]:
+    """Return both as arrays after checking they are non-empty and the same length.
+
+    ``y_true`` must be 1-d, and so must ``y_pred`` unless ``pred_1d`` is False
+    (``log_loss`` takes an ``(n, K)`` probability matrix). Without the 1-d check
+    an ``(n, 1)`` prediction would broadcast against ``(n,)`` to ``(n, n)``.
+    """
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
     if y_true.ndim != 1:
@@ -23,14 +28,14 @@ def _check_pair(y_true, y_pred) -> tuple[Array, Array]:
         raise ValueError(
             f"y_true has {len(y_true)} samples but y_pred has {len(y_pred)}"
         )
+    if pred_1d and y_pred.ndim != 1:
+        raise ValueError(f"y_pred must be 1-d, got shape {y_pred.shape}")
     return y_true, y_pred
 
 
 def accuracy_score(y_true, y_pred) -> float:
     """Fraction of predictions equal to the true label."""
     y_true, y_pred = _check_pair(y_true, y_pred)
-    if y_pred.ndim != 1:
-        raise ValueError(f"y_pred must be 1-d, got shape {y_pred.shape}")
     return float(np.mean(y_true == y_pred))
 
 
@@ -41,7 +46,7 @@ def log_loss(y_true, proba, eps: float = 1e-15) -> float:
     in {0, 1}. Multiclass: ``proba`` is ``(n, K)`` and ``y_true`` holds class
     indices ``0..K-1``. Probabilities are clipped to ``[eps, 1 - eps]``.
     """
-    y_true, proba = _check_pair(y_true, proba)
+    y_true, proba = _check_pair(y_true, proba, pred_1d=False)
     proba = proba.astype(float)
     if proba.ndim == 1:  # binary: build the two columns [1 - p, p]
         proba = np.column_stack([1.0 - proba, proba])
