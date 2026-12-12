@@ -126,7 +126,7 @@ Multiclass logistic regression as a `GLM` with the `Categorical` family.
 
 - `__init__(...)`: the `GLM` arguments, unchanged.
 - `fit(X, y, theta0=None)`: inherited. `_targets` learns `classes_` with
-  `base.encode_labels` (at least two classes), then `_make_family` builds
+  `core.validation.encode_labels` (at least two classes), then `_make_family` builds
   `Categorical(len(classes_))`. `theta0`, if given, is `(d, K)`.
   `solver="newton"` is refused above `d·K = 2000` (the base's
   `_max_newton_size`): softmax is the model that hits it first, since its
@@ -180,7 +180,7 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 
 ### Dependencies
 
-NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
+NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`);
 `mlfs.core.numerics` (`logsumexp`, `softmax`, `log_softmax`);
 `mlfs.core.metrics` (`accuracy_score`). It does not import `logistic.py`.
 

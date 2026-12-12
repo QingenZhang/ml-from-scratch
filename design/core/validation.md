@@ -1,6 +1,6 @@
 # `mlfs/core/validation.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 0, shared utilities
 Derivation: none (input plumbing shared by every model)
 
@@ -149,8 +149,33 @@ in `fit` and in `predict`.
 
 ## Code walkthrough
 
-*Added after implementation.*
+- **`_check_finite`** is `np.all(np.isfinite(a))`, one vectorised pass.
+  It runs after the shape checks, so a wrong-shape input reports its shape
+  rather than a NaN it happens to contain.
+- **`check_X`** converts with `np.array(X, dtype=float)`, which always
+  copies (unlike `np.asarray`), then checks, in order: 2-D, at least one
+  row, the column count when `n_features` is given, finite. Zero columns
+  pass on purpose: an intercept-only model is legitimate and
+  `lasso.alpha_max` already handles `p = 0`.
+- **`check_Xy`** calls `check_X`, copies `y` to float the same way, and
+  checks 1-D, matching length and finiteness. The length check comes
+  before the finite check so a mismatched pair gets the clearer message.
+- **`add_intercept`** is `np.column_stack([np.ones(n), X])`. With
+  `fit_intercept=False` it returns `np.array(X, dtype=float)`, a copy, so
+  callers get a new array either way. It is unchanged from
+  `linear/base.py`.
+- **`encode_labels`** is `np.unique(y, return_inverse=True)`, which sorts
+  the unique labels and gives each element its position among them. The
+  indices are cast to `int` so their dtype is the same on every platform.
 
 ### Changes from the design
 
-*Added after implementation.*
+- None in behaviour. `check_Xy` and `add_intercept` came from
+  `mlfs/linear/base.py`, and `check_X` and `encode_labels` from the
+  Module 2 design of `mlfs/glm/base.py`. Compared with the old
+  `linear.base.check_Xy`, inputs that are empty or contain NaN or inf now
+  raise `ValueError` at the check instead of failing later (an empty `X`
+  used to give NumPy warnings and NaN coefficients, a NaN gave "SVD did not
+  converge").
+- `LinearModel.predict` and LWR's `_check_query` now use `check_X` with
+  `n_features`, so prediction inputs get the same checks.

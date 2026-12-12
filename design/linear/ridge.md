@@ -142,7 +142,7 @@ reference for Module 4's kernel ridge regression.
 ### `ridge_solve` and its two solvers
 
 `ridge_solve` checks `alpha ≥ 0` and the solver name, copies the inputs
-with `base.check_Xy`, and dispatches.
+with `core.validation.check_Xy`, and dispatches.
 
 **`_ridge_cholesky`** chooses the smaller system:
 

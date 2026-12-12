@@ -4,7 +4,7 @@ from sklearn.linear_model import LinearRegression as SkLinearRegression
 
 from mlfs.core.gradcheck import check_grad
 from mlfs.core.optim import Newton
-from mlfs.linear.base import add_intercept
+from mlfs.core.validation import add_intercept
 from mlfs.linear.lms import LMSRegressor, squared_loss_objective
 
 

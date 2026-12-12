@@ -17,7 +17,8 @@ from typing import Optional
 import numpy as np
 
 from mlfs.core.numerics import cholesky_solve, solve_triangular
-from mlfs.linear.base import LinearModel, center_data, check_Xy, solve_svd
+from mlfs.core.validation import check_Xy
+from mlfs.linear.base import LinearModel, center_data, solve_svd
 
 Array = np.ndarray
 

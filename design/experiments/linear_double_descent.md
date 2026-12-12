@@ -104,7 +104,7 @@ matplotlib in `plot` only.
 
 ## Tests
 
-`tests/test_experiment_double_descent.py` runs a small version (`n_train =
+`tests/test_experiment_linear_double_descent.py` runs a small version (`n_train =
 40`, 5 trials, a handful of `p` values) and checks the shape of the result,
 which is the property the figure is meant to show:
 

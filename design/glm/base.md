@@ -86,8 +86,8 @@ Out of scope:
 ### Public interface
 
 ```python
-def check_X(X, n_features=None) -> np.ndarray
-def encode_labels(y) -> tuple[np.ndarray, np.ndarray]     # classes (K,), indices (n,)
+# Input checks come from mlfs.core.validation (check_X, add_intercept,
+# encode_labels); this file defines none of its own.
 
 class ExponentialFamily:                  # abstract; one subclass per model file
     n_outputs: int                        # m: 1 for scalar η, K for the categorical
@@ -120,29 +120,17 @@ row-major, `θ = Θ.ravel()`, and reshaped back inside the objective.
 
 ### Class and function reference
 
-#### `check_X(X, n_features=None)`
+#### Input checks (from `mlfs.core.validation`)
 
-The input check for features, shared by `fit` and the prediction methods.
-Targets are checked once, by each model's `_targets` hook, because what
-counts as a valid `y` depends on the model.
-
-- **Arguments:** `X`, array-like `(n, p)`; `n_features`, if given, the `p`
-  the model was fitted with.
-- **Returns:** a float copy of `X`.
-- **Raises:** `ValueError` if `X` is not 2-D, is empty, contains NaN or
-  inf, or has the wrong number of columns.
-
-#### `encode_labels(y)`
-
-Maps arbitrary class labels to indices `0..K−1`, in sorted order, as
-scikit-learn's `classes_` does. Shared by the two classifiers, so neither
-imports the other.
-
-- **Arguments:** `y`, array-like `(n,)` of hashable, sortable labels
-  (ints, strings, bools).
-- **Returns:** `(classes, idx)`: the sorted unique labels `(K,)` and
-  `(n,)` int indices with `classes[idx] == y`.
-- **Raises:** `ValueError` if `y` is not 1-D or is empty.
+`fit` and the prediction methods check features with
+`core.validation.check_X(X, n_features)` (2-D, non-empty, finite, right
+width) and build `A` with `core.validation.add_intercept`. The two
+classifiers encode labels with `core.validation.encode_labels`. These were
+first designed into this file; they moved to `core` (12 Dec 2026) so that
+`glm` does not import `linear` and later modules do not import `glm`. See
+[design/core/validation.md](../core/validation.md). Targets are checked
+once, by each model's `_targets` hook, because what counts as a valid `y`
+depends on the model.
 
 #### `ExponentialFamily` (class)
 
@@ -295,7 +283,7 @@ Class attributes a subclass may override:
 
 | Helper | What it does |
 |---|---|
-| `GLM._design(X)` | `check_X`, then `mlfs.linear.base.add_intercept` |
+| `GLM._design(X)` | `core.validation.check_X`, then `core.validation.add_intercept` |
 | `GLM._make_optimiser(size)` | Checks `size = d·m` against `_max_newton_size` for Newton, then builds `Newton` or `GradientDescent` from the constructor arguments and the solver defaults |
 | `GLM._initial_theta(T, d)` | The default start: zeros, with the intercept row at `family.link(T.mean(0))` when there is an intercept |
 | `GLM._check_fitted()` | Raises `RuntimeError` if `theta_` is not set |
@@ -334,15 +322,16 @@ Fitted attributes of every `GLM`:
 
 ### Dependencies
 
-NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`); `mlfs.linear.base.add_intercept` (one line of plumbing; it does not
-import any Module 1 model). Families use `mlfs.core.numerics` in their own
+NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`); `mlfs.core.validation` (`check_X`, `add_intercept`, `encode_labels`).
+It imports nothing from `mlfs.linear`. Families use `mlfs.core.numerics` in their own
 files. Used by `logistic.py`, `softmax.py`, `poisson.py`; the three models
 import only this file and `core`, never each other.
 
 ## Tests
 
-`tests/test_glm_base.py` (not `test_base.py`, which is Module 1's: pytest
-cannot collect two test files with the same name). It uses a small
+`tests/test_glm_base.py` (`base.py` also exists in `linear`, so the
+package goes in the name; see the test file naming rule in
+[design/README.md](../README.md)). It uses a small
 **Gaussian family defined inside the test file** (`a(η) = η²/2`,
 `T(y) = y`, `b(y) = exp(−y²/2)/√(2π)`),
 because notes 3.2.1 says OLS is a GLM: that gives an exact answer to
@@ -376,9 +365,9 @@ compare with, without adding a fourth model to the package.
      checked exactly: at `_initial_theta(T, d)` the intercept row of
      `nll_objective(...).grad` is zero to `1e-12`, for both test
      families. Each model's test file repeats this for its own family.
-4. **Behaviour and errors.** `check_X` raises on 1-D, empty, NaN and
-   wrong-width input; `encode_labels` round-trips string and int labels in
-   sorted order; an unknown solver, a negative `alpha` and a wrong-shape
+4. **Behaviour and errors.** (`check_X` and `encode_labels` are tested in
+   `tests/test_validation.py`.) `fit` and `predict_mean` raise
+   `ValueError` on NaN and wrong-width input; an unknown solver, a negative `alpha` and a wrong-shape
    `theta0` raise `ValueError`; prediction before `fit` raises
    `RuntimeError`; `X` and `y` are unchanged after `fit`; Newton on a
    problem with `d·m` above `_max_newton_size` (lowered on a test

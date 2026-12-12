@@ -92,7 +92,7 @@ Binary logistic regression as a `GLM` with the `Bernoulli` family.
 - `__init__(...)`: the `GLM` arguments, unchanged. The default solver is
   Newton (IRLS).
 - `fit(X, y, theta0=None)`: inherited. Through `_targets` it learns
-  `classes_` with `base.encode_labels` and requires exactly two classes;
+  `classes_` with `core.validation.encode_labels` and requires exactly two classes;
   `classes_[1]` is the positive class, as in scikit-learn.
 - `decision_function(X)`: inherited; the logit `θᵀx`, shape `(n,)`.
 - `predict_mean(X)`: inherited; `P(y = classes_[1] | x)`, shape `(n,)`.
@@ -144,7 +144,7 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 
 ### Dependencies
 
-NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
+NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`);
 `mlfs.core.numerics` (`sigmoid`, `log_sigmoid`); `mlfs.core.metrics`
 (`accuracy_score`). It imports neither `softmax.py` nor `poisson.py`.
 

@@ -23,9 +23,9 @@ The derivations follow the CS229 lecture notes by Tengyu Ma and Andrew Ng:
 
 | Path | Contents |
 |---|---|
-| `mlfs/core/` | shared utilities: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
+| `mlfs/core/` | shared utilities: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels`, `validation` |
 | `mlfs/<module>/` | one package per module (table below) |
-| `tests/` | one test file per implementation file |
+| `tests/` | one test file per implementation file ([naming rule](design/README.md#test-file-names)) |
 | `notes/` | one derivation per module |
 | `design/` | one design doc per implementation file, written before the code, with a code walkthrough added after ([convention](design/README.md)) |
 | `experiments/` | one script and one figure per module |
@@ -53,6 +53,10 @@ The derivations follow the CS229 lecture notes by Tengyu Ma and Andrew Ng:
 - **`mlfs.core.kernels`**: `linear_kernel`, `polynomial_kernel`, `rbf_kernel` and
   `squared_distances`, with scikit-learn's parameterisation, plus
   `make_kernel("rbf", gamma=...)` for models that take a kernel by name.
+- **`mlfs.core.validation`**: `check_X` and `check_Xy` (2-d, non-empty, finite
+  float copies), `add_intercept` (the notes' `x_0 = 1` column) and
+  `encode_labels` (class labels to indices `0..K-1`), shared by every model
+  so no model package imports another.
 
 Each file's design and code walkthrough is in [`design/core/`](design/core/).
 

@@ -134,8 +134,8 @@ Invariant between calls: `predict` depends only on `coef_` and
 ### Dependencies
 
 NumPy; `mlfs.core.numerics` (`cholesky_solve`, `solve_triangular`);
-`mlfs.linear.base` (`LinearModel`, `center_data`, `check_Xy`,
-`solve_svd`). Used by the Module 1 experiment. No other Module 1 file
+`mlfs.linear.base` (`LinearModel`, `center_data`, `solve_svd`);
+`mlfs.core.validation` (`check_Xy`). Used by the Module 1 experiment. No other Module 1 file
 imports it.
 
 ## Tests
@@ -245,7 +245,8 @@ solver measures the rank. The other two either succeed (rank `p`) or raise.
 - `LinearModel`, `center_data` and the input check (then `_check_Xy`)
   were first designed into this file, which made `lms.py` and `lwr.py`
   import from OLS without using it. They moved to `base.py` (12 Dec 2026);
-  see [base.md](base.md).
+  see [base.md](base.md). The input check then moved on to
+  `mlfs/core/validation.py` the same day, so Module 2 can share it.
 - `solve_svd` moved to `base.py` (12 Dec 2026) so that `lwr.py` need not
   import this file; `ols.py` re-exports it.
 - The conditioning test uses the fixtures in `tests/conftest.py`

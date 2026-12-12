@@ -97,7 +97,7 @@ The LWR model. It does not inherit `LinearModel`, because it has no single
 |---|---|
 | `_solve_weighted(A, y, w, rcond)` | Weighted least squares via `base.solve_svd(√w · A, √w · y)`; shared by `local_fit` and `predict` |
 | `_check_tau(tau)` | Raises `ValueError` unless `tau > 0`; shared by the class and `lwr_weights` |
-| `LocallyWeightedRegression._check_query(X)` | Raises `RuntimeError` before `fit` and `ValueError` on a wrong column count |
+| `LocallyWeightedRegression._check_query(X)` | Raises `RuntimeError` before `fit`, then returns `core.validation.check_X(X, n_features=p)` (`ValueError` on a wrong shape, an empty `X`, or a NaN or inf) |
 | `LocallyWeightedRegression._split(theta)` | Splits θ into `(coef, intercept)` |
 
 ### Classes and data structures
@@ -121,7 +121,7 @@ Attributes of a fitted `LocallyWeightedRegression`:
 ### Dependencies
 
 NumPy; `mlfs.core.kernels.squared_distances`; `mlfs.core.metrics.r2_score`;
-`mlfs.linear.base` (`check_Xy`, `add_intercept`, `solve_svd`). Nothing depends on it.
+`mlfs.linear.base` (`solve_svd`), `mlfs.core.validation` (`check_X`, `check_Xy`, `add_intercept`). Nothing depends on it.
 
 ## Tests
 
@@ -190,8 +190,8 @@ failing.
 
 ### `LocallyWeightedRegression`
 
-- `fit` copies `X` and `y` through `base.check_Xy` and caches the design
-  `_A` (with the ones column from `base.add_intercept`). Nothing is learned here.
+- `fit` copies `X` and `y` through `core.validation.check_Xy` and caches the design
+  `_A` (with the ones column from `core.validation.add_intercept`). Nothing is learned here.
 - `local_fit(x)` computes one row of weights and solves one weighted
   problem, then splits θ into `(coef, intercept)`.
 - `predict(X)` computes the full `(m, n)` weight matrix at once, then loops
@@ -215,6 +215,8 @@ failing.
 - Added internal helpers `_check_tau` (shared validation of `τ`),
   `LocallyWeightedRegression._check_query` (fitted and shape checks) and
   `._split` (θ to `(coef, intercept)`), and the cached design `_A`.
-- `fit_intercept` uses `base.add_intercept`, shared with `lms.py`. (It
+- `fit_intercept` uses `core.validation.add_intercept`, shared with `lms.py`. (It
   first imported a private helper from `lms.py`; that moved to `base.py`
-  on 12 Dec 2026.)
+  and then to `core/validation.py` on 12 Dec 2026.) Input checks, including
+  `_check_query`'s shape check, now go through `core.validation`, which
+  also rejects empty and non-finite input.

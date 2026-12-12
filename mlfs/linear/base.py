@@ -1,11 +1,11 @@
 """Pieces shared by the Module 1 regressors.
 
-Input checking (:func:`check_Xy`), the two intercept conventions
-(:func:`add_intercept`, a column of ones as in the notes; :func:`center_data`,
-centring as in scikit-learn), and the :class:`LinearModel` base that gives a
-model ``predict`` and ``score``; and :func:`solve_svd`, the minimum-norm
-least-squares solve that OLS, LWR and the ridge cutoff share. Nothing here
-imports another ``mlfs.linear`` file.
+Centring for the closed-form models' intercept (:func:`center_data`, as in
+scikit-learn), the :class:`LinearModel` base that gives a model ``predict``
+and ``score``, and :func:`solve_svd`, the minimum-norm least-squares solve
+that OLS and LWR share. Input checks and the ones column (``check_Xy``,
+``add_intercept``) live in :mod:`mlfs.core.validation`. Nothing here imports
+another ``mlfs.linear`` file.
 
 Design: ``design/linear/base.md``.
 """
@@ -17,29 +17,9 @@ from typing import Optional
 import numpy as np
 
 from mlfs.core.metrics import r2_score
+from mlfs.core.validation import check_X, check_Xy
 
 Array = np.ndarray
-
-
-def check_Xy(X, y) -> tuple[Array, Array]:
-    """Float copies of ``X`` (2-d) and ``y`` (1-d), after checking shapes."""
-    X = np.array(X, dtype=float)
-    y = np.array(y, dtype=float)
-    if X.ndim != 2:
-        raise ValueError(f"X must be 2-d, got shape {X.shape}")
-    if y.ndim != 1:
-        raise ValueError(f"y must be 1-d, got shape {y.shape}")
-    if X.shape[0] != y.shape[0]:
-        raise ValueError(f"X has {X.shape[0]} rows but y has {y.shape[0]}")
-    return X, y
-
-
-def add_intercept(X, fit_intercept: bool = True) -> Array:
-    """``X`` with a leading column of ones (the notes' ``x_0 = 1``), or a float copy."""
-    X = np.array(X, dtype=float)
-    if not fit_intercept:
-        return X
-    return np.column_stack([np.ones(X.shape[0]), X])
 
 
 def center_data(X, y, fit_intercept: bool = True):
@@ -89,11 +69,7 @@ class LinearModel:
     def predict(self, X) -> Array:
         """Predictions ``X @ coef_ + intercept_``, shape ``(n,)``."""
         self._check_fitted()
-        X = np.asarray(X, dtype=float)
-        if X.ndim != 2 or X.shape[1] != self.coef_.shape[0]:
-            raise ValueError(
-                f"X must have shape (n, {self.coef_.shape[0]}), got {X.shape}"
-            )
+        X = check_X(X, n_features=self.coef_.shape[0])
         return X @ self.coef_ + self.intercept_
 
     def score(self, X, y) -> float:

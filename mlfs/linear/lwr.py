@@ -16,7 +16,8 @@ import numpy as np
 
 from mlfs.core.kernels import squared_distances
 from mlfs.core.metrics import r2_score
-from mlfs.linear.base import add_intercept, check_Xy, solve_svd
+from mlfs.core.validation import add_intercept, check_X, check_Xy
+from mlfs.linear.base import solve_svd
 
 Array = np.ndarray
 
@@ -73,10 +74,7 @@ class LocallyWeightedRegression:
     def _check_query(self, X) -> Array:
         if not hasattr(self, "X_"):
             raise RuntimeError("LocallyWeightedRegression is not fitted; call fit first")
-        X = np.asarray(X, dtype=float)
-        if X.ndim != 2 or X.shape[1] != self.X_.shape[1]:
-            raise ValueError(f"X must have shape (m, {self.X_.shape[1]}), got {X.shape}")
-        return X
+        return check_X(X, n_features=self.X_.shape[1])
 
     def _split(self, theta: Array) -> tuple[Array, float]:
         if self.fit_intercept:

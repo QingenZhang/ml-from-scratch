@@ -162,6 +162,10 @@ before cutting a later module.
   Design: [`design/core/numerics.md`](design/core/numerics.md).
 - [x] `kernels`: linear, polynomial and RBF kernels for module 4.
   Design: [`design/core/kernels.md`](design/core/kernels.md).
+- [x] `validation`: shared input checks (`check_X`, `check_Xy`), the ones
+  column (`add_intercept`) and label encoding (`encode_labels`), so no model
+  package imports another. Added 12 Dec 2026.
+  Design: [`design/core/validation.md`](design/core/validation.md).
 - [x] Tooling: pytest, a fixed random seed in every test, and GitHub Actions
   running the suite on each push.
 
@@ -189,7 +193,8 @@ before cutting a later module.
 
 - [ ] Derive (`notes/`)
 - [x] Specify the tests: the Tests section of each design doc below, to
-  become `tests/test_<file>.py` (`tests/test_glm_base.py` for `base.py`)
+  become `tests/test_<file>.py` (`tests/test_glm_base.py` for `base.py`;
+  naming rule in [`design/README.md`](design/README.md#test-file-names))
 - [x] Design doc (`design/`): purpose and structures.
   Design: [`base`](design/glm/base.md), [`logistic`](design/glm/logistic.md),
   [`softmax`](design/glm/softmax.md), [`poisson`](design/glm/poisson.md)
@@ -298,7 +303,7 @@ names.
 ```
 ml-from-scratch/
   mlfs/
-    core/        optim.py  gradcheck.py  numerics.py  metrics.py  splits.py  kernels.py
+    core/        optim.py  gradcheck.py  numerics.py  metrics.py  splits.py  kernels.py  validation.py
     linear/      base.py  lms.py  ols.py  ridge.py  lasso.py  lwr.py
     glm/         base.py  logistic.py  softmax.py  poisson.py
     generative/  gda.py  naive_bayes.py
@@ -308,7 +313,7 @@ ml-from-scratch/
     mixture/     kmeans.py  gmm.py
     decomp/      pca.py  ica.py  ppca.py  kernel_pca.py
     nn/          modules.py  mlp.py
-  tests/         one file per implementation file
+  tests/         one file per implementation file (naming rule in design/README.md)
   notes/         one derivation per module
   design/        one design doc per implementation file, with its walkthrough
   experiments/   one script and one figure per module
