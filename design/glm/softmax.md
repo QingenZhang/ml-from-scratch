@@ -66,6 +66,17 @@ Out of scope: one-vs-rest, class weights, label smoothing, L1.
 
 ## Structures
 
+### Notation
+
+| Code | Notes (2.3) | Meaning |
+|---|---|---|
+| `K` (`len(classes_)`) | `k` | Number of classes |
+| column `k` of `theta_`, row `k` of `coef_` | `θ_k` | Parameters of class `k` |
+| `decision_function(X)` | `t = (θ₁ᵀx, …, θ_kᵀx)` | Logits |
+| `predict_proba(X)` | `φ` (eq. 2.11) | Class probabilities |
+| `loss_history_` | `ℓ(θ)/n` (eq. 2.15) + penalty | Averaged cross-entropy; the notes' `ℓ` here is already a loss |
+| class indices `0..K−1` | classes `1..k` | Off by one |
+
 ### Public interface
 
 ```python

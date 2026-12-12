@@ -36,6 +36,14 @@ in scikit-learn, but `log_likelihood` then uses `lgamma(y + 1)`).
 
 ## Structures
 
+### Notation
+
+| Code | Notes (3.1, 3.2) | Meaning |
+|---|---|---|
+| `predict(X)` | `λ = E[y \| x]` | Expected count |
+| `decision_function(X)` | `η = log λ = θᵀx` | |
+| `log_base_measure` | `log b(y) = −log y!` | |
+
 ### Public interface
 
 ```python

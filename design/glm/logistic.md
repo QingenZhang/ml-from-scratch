@@ -39,6 +39,16 @@ weights, L1 penalties, and the perceptron of notes 2.2 (a stretch item in
 
 ## Structures
 
+### Notation
+
+| Code | Notes (2.1, 2.4) | Meaning |
+|---|---|---|
+| `Bernoulli.mean`, `numerics.sigmoid` | `g(z)` | Logistic function |
+| `predict_mean(X)` | `hθ(x)` | `P(y = 1 \| x; θ)` |
+| `log_likelihood(X, y)` | `ℓ(θ)/n` (eq. 2.1) | Averaged log-likelihood |
+| `decision_function(X)` | `θᵀx` (the logit `t`) | |
+| `solver="newton"` | Newton-Raphson / Fisher scoring (2.4) | Same iteration |
+
 ### Public interface
 
 ```python

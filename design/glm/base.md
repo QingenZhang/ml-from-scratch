@@ -67,6 +67,22 @@ Out of scope:
 
 ## Structures
 
+### Notation
+
+| Code | Notes (3.1, 3.2) | Meaning |
+|---|---|---|
+| `Theta` (`Θ`, `(d, m)`) | `θ` (or `θ₁..θ_k`) | Parameters, intercept row first |
+| `A` (`add_intercept(X)`) | rows `x` with `x₀ = 1` | Design matrix |
+| `p` | `d` | Number of features |
+| `eta` | `η` | Natural parameter, `η = θᵀx` |
+| `log_partition` | `a(η)` | Log partition function |
+| `sufficient_stat` | `T(y)` | Sufficient statistic |
+| `log_base_measure` | `log b(y)` | Base measure |
+| `mean` | `g(η) = E[T(y); η]` | Response function, inverse canonical link |
+| `loss_history_` | `−ℓ(θ)/n` (+ penalty) | Averaged negative log-likelihood |
+| `lr` (GD) | `α · n` | The notes' gradient-ascent step on the sum is `α = lr / n` |
+| `alpha` | `λ` (9.1) | L2 penalty on the averaged loss, never the notes' `α` |
+
 ### Public interface
 
 ```python
