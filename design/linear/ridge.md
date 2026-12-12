@@ -1,6 +1,6 @@
 # `mlfs/linear/ridge.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 1, linear regression
 Derivation: `notes/linear.md` (ridge is not in notes chapter 1; the L2
 regulariser is notes 9.1, its Bayesian reading as a Gaussian prior is 9.4,
@@ -131,4 +131,53 @@ reference for Module 4's kernel ridge regression.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `ridge_solve` and its two solvers
+
+`ridge_solve` checks `alpha ≥ 0` and the solver name, copies the inputs
+with `base.check_Xy`, and dispatches.
+
+**`_ridge_cholesky`** chooses the smaller system:
+
+```python
+if p <= n:
+    return cholesky_solve(X.T @ X + alpha * I_p, X.T @ y)      # primal, p × p
+return X.T @ cholesky_solve(X @ X.T + alpha * I_n, y)          # dual, n × n
+```
+
+The two are equal because `(XᵀX + αI)⁻¹Xᵀ = Xᵀ(XXᵀ + αI)⁻¹` (multiply both
+sides by `(XᵀX + αI)` on the left and by `(XXᵀ + αI)` on the right). With
+`α > 0` both matrices are positive definite even when X is rank-deficient,
+so the Cholesky factorisation exists. With `α = 0` and a rank-deficient X it
+fails and `LinAlgError` propagates, as the design says. The dual form is
+`α (XXᵀ + αI)⁻¹ y` read as "one weight per training point", which is
+exactly kernel ridge regression with a linear kernel (Module 4).
+
+**`_ridge_svd`**:
+
+```python
+keep = s > max(n, p) * eps * s[0]
+return Vt.T @ ((s / (s**2 + alpha)) * (U.T @ y))
+```
+
+Each component of `y` along a left singular vector is multiplied by
+`s / (s² + α)` instead of OLS's `1/s`. For large `s` the two agree; for
+small `s` ridge's factor goes to zero instead of blowing up, and it is
+never more than `1 / (2√α)`. Singular values below the cutoff are dropped,
+so at `α = 0` the formula becomes `1/s` on the kept directions: the
+minimum-norm solution, matching `ols.solve_svd`. The cutoff is written
+here rather than imported from `ols.py`, so `ridge.py` depends only on
+`base` and `core.numerics`.
+
+### `Ridge`
+
+`fit` centres with `base.center_data` (so the intercept is never
+penalised), calls `ridge_solve`, and recovers `intercept_ = ȳ − x̄ᵀβ`.
+Shifting `y` by a constant only shifts `ȳ`, so it changes `intercept_`
+and nothing else; a test checks this.
+
+### Changes from the design
+
+- `Ridge.__init__` validates `alpha` and `solver` itself, so a bad value
+  fails at construction rather than at `fit`.
+- The SVD cutoff is a local line instead of a call into `ols.py`, to keep
+  the model files independent (the reason `base.py` exists).

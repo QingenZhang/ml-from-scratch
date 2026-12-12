@@ -13,6 +13,12 @@ pip install -e ".[test]"
 pytest
 ```
 
+## Reading
+
+The derivations follow the CS229 lecture notes by Tengyu Ma and Andrew Ng:
+[main_notes.pdf](https://cs229.stanford.edu/main_notes.pdf) (the version dated
+23 August 2026; section numbers in this repo refer to it).
+
 ## Layout
 
 | Path | Contents |
@@ -58,7 +64,7 @@ The full plan, schedule and per-module checklist live in
 | # | Module | Status | Figure | What broke |
 |---|---|---|---|---|
 | 0 | Shared utilities (`core`) | done | | |
-| 1 | Linear regression (`linear`) | in progress | | |
+| 1 | Linear regression (`linear`) | code and figure done; gate pending | [double descent](experiments/linear_double_descent.png) | |
 | 2 | GLMs (`glm`) | not started | | |
 | 3 | Generative classifiers (`generative`) | not started | | |
 | 4 | Kernels and SVM (`svm`) | not started | | |

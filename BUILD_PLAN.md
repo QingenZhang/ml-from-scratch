@@ -16,7 +16,7 @@ Last updated: 12 Dec 2026.
 | # | Module | Weeks | Status |
 |---|---|---|---|
 | 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
-| 1 | Linear regression (`linear`) | 1 | In progress: `ols`, `lms`, `lwr` implemented; `ridge`, `lasso` and the derivation next |
+| 1 | Linear regression (`linear`) | 1 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 2 | GLMs (`glm`) | 2 | Not started |
 | 3 | Generative classifiers (`generative`) | 3 | Not started |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
@@ -70,6 +70,12 @@ and figure are committed. Budget about 8 hours per module, most of it on the
 derivation and the gate.
 
 ## Algorithms
+
+The main notes are the CS229 lecture notes by Tengyu Ma and Andrew Ng,
+[cs229.stanford.edu/main_notes.pdf](https://cs229.stanford.edu/main_notes.pdf)
+(the version dated 23 August 2026). Section numbers in this file refer to
+that version. The PDF is not committed here, because it is Stanford's
+course material and this repo is public.
 
 The order follows dependency, and for the modules the main notes cover it
 follows the notes' chapter order: linear regression, logistic regression and
@@ -168,12 +174,15 @@ before cutting a later module.
   Design: [`base`](design/linear/base.md), [`ols`](design/linear/ols.md), [`lms`](design/linear/lms.md),
   [`ridge`](design/linear/ridge.md), [`lasso`](design/linear/lasso.md),
   [`lwr`](design/linear/lwr.md) (optional)
-- [ ] Implement: `lms.py` (batch and stochastic gradient descent), `ols.py`
-  (normal equations, QR, SVD), `ridge.py`, `lasso.py`, `lwr.py` (optional).
-  Done: `base.py` (shared plumbing), `ols.py`, `lms.py`, `lwr.py`
-- [ ] Code walkthrough added to the design doc. Done: `base`, `ols`, `lms`, `lwr`
+- [x] Implement: `lms.py` (batch and stochastic gradient descent), `ols.py`
+  (normal equations, QR, SVD), `ridge.py`, `lasso.py`, `lwr.py` (optional),
+  plus `base.py` (shared plumbing)
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment: bias-variance and double-descent figure in `experiments/`
+- [x] Experiment: bias-variance and double-descent figure in `experiments/`:
+  [`linear_double_descent.py`](experiments/linear_double_descent.py),
+  [figure](experiments/linear_double_descent.png),
+  [design](design/experiments/linear_double_descent.md)
 - [ ] Record what surprised you
 
 ### Module 2: GLMs (week 2)

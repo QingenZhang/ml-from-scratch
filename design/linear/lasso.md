@@ -1,6 +1,6 @@
 # `mlfs/linear/lasso.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 1, linear regression
 Derivation: `notes/linear.md` (the L1 regulariser is notes 9.1; coordinate
 descent itself is notes 6.8.1, met again in SMO)
@@ -179,4 +179,59 @@ problem (`n=100, p=20`, only 5 nonzero true coefficients).
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `soft_threshold`
+
+`np.sign(z) * np.maximum(np.abs(z) - t, 0.0)`. Inside `[−t, t]` the
+`maximum` gives exactly `0.0`, and `sign(z)·0.0` is still `0.0`, so zeros
+are exact, not small floats. A scalar input returns a Python float.
+
+### `alpha_max`
+
+Centres the data and returns `max_j |X_jᵀ y| / n`. At `β = 0` the
+coordinate update computes `ρ_j = X_jᵀ y / n`, and soft-thresholding at
+`α ≥ |ρ_j|` keeps every coordinate at zero, so no coordinate ever moves.
+
+### `_coordinate_descent`, the core loop
+
+```python
+z = sum(X**2, axis=0) / n            # z_j = ||X_j||² / n
+r = y - X @ beta                     # residual, kept current
+for each sweep:
+    for j in range(p):
+        rho = X[:, j] @ r / n + z[j] * beta[j]
+        new = soft_threshold(rho, alpha) / z[j]
+        r -= X[:, j] * (new - beta[j]); beta[j] = new
+```
+
+Fixing every coefficient but `β_j`, the objective is a one-dimensional
+`½ z_j (β_j − ρ_j / z_j)² + α|β_j|` plus a constant, whose minimiser is
+`S(ρ_j, α) / z_j`. `ρ_j` is the correlation of column `j` with the residual
+**as if `β_j` were zero**, which is why `z_j β_j` is added back. Keeping `r`
+up to date makes each coordinate step O(n) rather than O(np). Because each
+step exactly minimises over its coordinate, the objective can only go down,
+which is the `loss_history_` invariant. A sweep ends the run once the
+largest change in it is at most `tol`. Columns that are constant after
+centring have `z_j = 0` and are skipped.
+
+The loop over coordinates is inherently sequential: each update uses the
+residual left by the previous one. That is the one Python loop over
+features in Module 1, allowed by the plan's exception.
+
+### `Lasso.fit`
+
+Centres, copies `coef_init` (so the caller's array is untouched), runs the
+loop, warns with `RuntimeWarning` if `max_iter` sweeps did not converge, and
+recovers the intercept as for OLS and ridge.
+
+### `lasso_path`
+
+Builds `n_alphas` values from `alpha_max` down to `eps · alpha_max` on a
+log scale (`np.geomspace`), sorts any given grid in decreasing order, then
+fits each penalty starting from the previous solution. Successive solutions
+are close, so each warm-started fit needs only a few sweeps.
+
+### Changes from the design
+
+None to the interface. `alpha_max` returns 0 for data with no columns, and
+`lasso_path` returns a grid of zeros if `alpha_max` is 0 (a constant `y`),
+instead of failing in `geomspace`.
