@@ -4,8 +4,8 @@ Status: Walkthrough done
 Module: 0, shared utilities
 Used by: modules 2 (GLMs: sigmoid, softmax, log-sum-exp in the losses),
 3 (generative classifiers: log-space posteriors), 4 (kernel ridge: Cholesky
-solve), 7 (GMM: log-sum-exp responsibilities), 9 (MLP: softmax
-cross-entropy), and `optim.Newton`
+solve), 5 (neural network: softmax
+cross-entropy), 8 (GMM: log-sum-exp responsibilities), and `optim.Newton`
 
 ## Purpose
 

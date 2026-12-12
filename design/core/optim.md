@@ -2,8 +2,8 @@
 
 Status: Walkthrough done (design backfilled after implementation)
 Module: 0, shared utilities
-Used by: modules 2 (GLMs: gradient descent, then Newton/IRLS) and 9 (MLP:
-SGD with momentum), and any later module that minimises a smooth loss
+Used by: modules 1 (LMS: batch gradient descent and SGD), 2 (GLMs:
+gradient descent, then Newton/IRLS) and 5 (neural network: SGD with momentum), and any later module that minimises a smooth loss
 
 ## Purpose
 

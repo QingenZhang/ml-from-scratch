@@ -2,7 +2,8 @@
 
 Status: Walkthrough done (design backfilled after implementation)
 Module: 0, shared utilities
-Used by: modules 2 (GLMs), 4 (SVM), 6 (gradient boosting) and 9 (MLP)
+Used by: modules 1 (LMS), 2 (GLMs), 4 (SVM), 5 (neural network: every
+module's backward function) and 7 (gradient boosting)
 
 ## Purpose
 
