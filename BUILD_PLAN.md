@@ -199,7 +199,7 @@ before cutting a later module.
 - [ ] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
 - [ ] Experiment (figure in `experiments/`): GD against Newton, iterations
-  against conditioning
+  and loss evaluations against conditioning
 - [ ] Record what surprised you
 
 ### Module 3: generative classifiers (week 3)

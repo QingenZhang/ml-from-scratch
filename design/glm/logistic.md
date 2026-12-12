@@ -47,8 +47,7 @@ class Bernoulli(ExponentialFamily):
 
 class LogisticRegression(GLM):
     def __init__(self, solver="newton", alpha=0.0, fit_intercept=True,
-                 max_iter=None, tol=None, lr=1.0, line_search=True,
-                 batch_size=32, n_epochs=50, seed=0): ...
+                 max_iter=None, tol=None, lr=1.0, line_search=True): ...
     # inherited: fit, decision_function, predict_mean, log_likelihood
     def predict_proba(self, X) -> np.ndarray: ...   # (n, 2)
     def predict(self, X) -> np.ndarray: ...         # (n,) labels from classes_
@@ -63,10 +62,9 @@ The Bernoulli distribution written as an exponential family (table above).
 Every method takes and returns `(n, 1)` arrays, per the `ExponentialFamily`
 contract.
 
-- `check_y(y)`: returns `y` as a float `(n,)` array; raises `ValueError`
-  unless every value is 0 or 1. (`LogisticRegression` encodes labels to
-  0/1 before this is called.)
-- `sufficient_stat(y)`: `y[:, None]`.
+- `sufficient_stat(y)`: `y[:, None]` as floats, for `y` already encoded
+  as 0/1 by `LogisticRegression._targets` (the family does not re-check
+  it).
 - `log_partition(eta)`: `log(1 + eη)`, computed as `−log_sigmoid(−η)` from
   `mlfs.core.numerics`, so `η = ±1000` gives `1000` and `0` instead of
   `inf` and `0`.
@@ -94,16 +92,17 @@ Binary logistic regression as a `GLM` with the `Bernoulli` family.
   `classes_[0]`. Thresholding the logit at 0 rather than the probability at
   0.5 avoids a rounding tie and is the same rule.
 - `score(X, y)`: accuracy of `predict`, via `mlfs.core.metrics.accuracy_score`.
-- `log_likelihood(X, y)`: inherited; the mean of notes eq. 2.1 divided by
-  `n`.
+- `log_likelihood(X, y)`: inherited; notes eq. 2.1 divided by `n`.
 
 #### Internal helpers
 
 | Helper | What it does |
 |---|---|
-| `LogisticRegression._targets(y, fitting)` | Encodes labels to 0/1 with `encode_labels` (fitting) or by lookup in `classes_` (predicting); raises `ValueError` unless there are exactly two classes, or on an unseen label |
+| `LogisticRegression._targets(y, fitting)` | Encodes labels to 0/1 with `encode_labels` (fitting) or by lookup in `classes_` (predicting), returning `(n,)` ints; raises `ValueError` unless there are exactly two classes, or on an unseen label |
+| `LogisticRegression._make_family()` | Returns `Bernoulli()` |
 
-`_store` is the base default (`coef_ = Θ[1:, 0]`, `intercept_ = Θ[0, 0]`).
+`_store` is the base default (`coef_ = Θ[1:, 0]` and `intercept_ = Θ[0, 0]`
+with an intercept; `coef_ = Θ[:, 0]` and `intercept_ = 0.0` without).
 
 ### Classes and data structures
 
@@ -146,16 +145,19 @@ overlapping classes) unless stated.
    - The family: `Bernoulli.mean` passes `check_grad` as the gradient of
      `Σ log_partition` at random `η`, and `covariance` matches the
      numerical derivative of `mean`.
-   - The loss: `nll_objective(Bernoulli(), A, T, alpha)` passes
-     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}`, and its
-     gradient equals the notes' form `−Σ (yᵢ − hθ(xᵢ))xᵢ / n` (plus the
-     penalty) computed directly.
+   - The loss: `nll_objective(Bernoulli(), A, T, alpha, fit_intercept)`
+     passes `check_grad` at a random `θ` for `alpha` in `{0, 0.1}` and
+     `fit_intercept` in `{True, False}`, and its gradient equals the
+     notes' eq. 2.2 summed over examples, negated and divided by `n`,
+     `−Σ (yᵢ − hθ(xᵢ))xᵢ / n` (plus the penalty), computed directly.
+   - The notation mapping: one GD step with `lr` and `line_search=False`
+     equals one step of the notes' batch gradient ascent
+     `θ := θ + α∇ℓ(θ)` with `α = lr/n`, to `1e-12`.
 2. **Agreement with scikit-learn.** For `alpha` in `{0, 0.01, 1}`, with and
    without an intercept, `coef_` and `intercept_` from Newton match
    `sklearn.linear_model.LogisticRegression(solver="newton-cholesky",
    tol=1e-12)` with the mapped penalty to `atol=1e-6`, and `predict_proba`
-   to `atol=1e-8`. GD with line search matches to `atol=1e-5`. SGD
-   (`batch_size=1`, `lr=0.05`, 100 epochs) gets within `atol=5e-2`.
+   to `atol=1e-8`. GD with line search matches to `atol=1e-5`.
    (A prototype of the planned code agreed with scikit-learn to about
    `2e-8` for Newton, so `1e-6` leaves room.)
 3. **Invariants.**
@@ -172,6 +174,8 @@ overlapping classes) unless stated.
      `z = Aθ + (y − μ)/(μ(1 − μ))`, to `1e-10`.
    - **Newton beats GD on iterations**: on the same data and start,
      `n_iter_` for Newton is below a tenth of GD's.
+   - **Default start.** At the default start (intercept `logit(ȳ)`,
+     slopes zero) the gradient's intercept entry is zero to `1e-12`.
    - **Family identities.** `link(mean(η)) = η` to `1e-10` for `η` in
      `[−30, 30]`; `Σ_{y∈{0,1}} b(y)exp(ηy − a(η)) = 1`; `log_partition` is
      finite at `η = ±1000`.

@@ -44,8 +44,7 @@ class Poisson(ExponentialFamily):
 
 class PoissonRegression(GLM):
     def __init__(self, solver="newton", alpha=0.0, fit_intercept=True,
-                 max_iter=None, tol=None, lr=1.0, line_search=True,
-                 batch_size=32, n_epochs=50, seed=0): ...
+                 max_iter=None, tol=None, lr=1.0, line_search=True): ...
     # inherited: fit, decision_function, predict_mean, log_likelihood
     def predict(self, X) -> np.ndarray: ...            # (n,) expected counts
     def score(self, X, y) -> float: ...                # D², fraction of deviance explained
@@ -60,9 +59,8 @@ def mean_poisson_deviance(y, mu) -> float
 The Poisson distribution as an exponential family (table above), on
 `(n, 1)` arrays.
 
-- `check_y(y)`: returns `y` as float `(n,)`; raises `ValueError` if any
-  value is negative or non-finite.
-- `sufficient_stat(y)`: `y[:, None]`.
+- `sufficient_stat(y)`: `y[:, None]`, for counts already checked by
+  `PoissonRegression._targets`.
 - `log_partition(eta)`, `mean(eta)`: `exp(η)`. Computed under
   `np.errstate(over="ignore")`, so an overflowing trial step gives `inf`
   without a warning, and `optim`'s line search rejects it as a failed
@@ -112,9 +110,10 @@ the tests both use it, and it matches
 
 | Helper | What it does |
 |---|---|
-| `PoissonRegression._targets(y, fitting)` | `Poisson.check_y`, then `y[:, None]`; no label learning |
+| `PoissonRegression._targets(y, fitting)` | Returns `y` as float `(n,)`; raises `ValueError` if `y` is not 1-D or any value is negative or non-finite; no label learning |
+| `PoissonRegression._make_family()` | Returns `Poisson()` |
 
-`_store` is the base default.
+`_store` is the base default (it handles `fit_intercept=False`).
 
 ### Classes and data structures
 
@@ -151,7 +150,8 @@ NumPy and the standard library's `math.lgamma`; `mlfs.glm.base`
      `Σ log_partition`; `covariance` matches the numerical derivative of
      `mean`.
    - The loss: `nll_objective(Poisson(), A, T, alpha)` passes
-     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}`, and its
+     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}` and
+     `fit_intercept` in `{True, False}`, and its
      Hessian matches the numerical Jacobian of the gradient to `1e-6`.
 2. **Agreement with scikit-learn.** For `alpha` in `{0, 0.01, 1}`, with and
    without an intercept, Newton's `coef_` and `intercept_` match
@@ -169,14 +169,17 @@ NumPy and the standard library's `math.lgamma`; `mlfs.glm.base`
    - **The start matters for GD**: from the default start GD with line
      search needs fewer iterations than from all zeros, on data with mean
      count above 20 (intercept 3).
+   - **Default start.** At the default start (intercept `log ȳ`, slopes
+     zero) the gradient's intercept entry is zero to `1e-12`.
    - **Unbounded curvature**: with `alpha = 0`, the Hessian at `θ` with
      the intercept shifted by `c` equals `eᶜ` times the Hessian at `θ`, to
      `1e-10` relative, for `c` in `{−2, 1, 3}`. This is the exact reason no
      fixed step is safe everywhere.
    - **Score identity**: `score` on the training data equals
      `1 − mean_poisson_deviance(y, predict(X)) /
-     mean_poisson_deviance(y, full(ȳ))`; it is 0 for the intercept-only
-     fit (large `alpha`).
+     mean_poisson_deviance(y, full(ȳ))`. With `alpha = 1e4` the slopes
+     are all but zero and `|score| < 1e-4` (not exactly 0, since the
+     slopes are only shrunk, not removed).
    - **Family identities**: `link(mean(η)) = η`; `Σ_{y=0}^{200}
      exp(log b(y) + ηy − a(η)) = 1` to `1e-12` for `η` in `[−2, 3]`.
 4. **Behaviour.** Negative or NaN targets raise `ValueError`; all-zero

@@ -11,7 +11,8 @@ The one piece of Module 2 that knows what a generalised linear model is.
 The plan asks for "one exponential-family base class with a link
 function": this file holds that class, the negative log-likelihood every
 GLM minimises, and the estimator base class that fits it by gradient
-descent, stochastic gradient descent or Newton's method.
+descent or Newton's method (the plan's "gradient descent first, then
+Newton").
 
 Notes 3.2 builds a GLM from three choices:
 
@@ -29,6 +30,14 @@ everything else follows from the family's log-partition function `a`:
 | Loss | `J(Θ) = mean_i [a(ηᵢ) − T(yᵢ)ᵀηᵢ] + (α/2)‖Θ_slopes‖²` |
 | Gradient | `X̃ᵀ(M − T)/n + αΘ_slopes`, with `M = ∇a(η)` row by row |
 | Hessian | `Σᵢ ∇²a(ηᵢ) ⊗ x̃ᵢx̃ᵢᵀ / n + α·I_slopes` |
+
+**Relation to the notes' notation.** The notes *maximise* the summed
+log-likelihood `ℓ(θ) = Σᵢ log p(yᵢ | xᵢ; θ)` by gradient ascent,
+`θ := θ + α∇ℓ(θ)`. This file *minimises* the mean, `J(θ) = −ℓ(θ)/n`
+(plus the penalty), because `mlfs.core.optim` minimises averages. The two
+are the same iteration when `lr = α·n`: the notes' `α` is `lr/n`, exactly
+as in `design/linear/lms.md`. Newton's step `−H⁻¹∇` is the same in both
+conventions, because the `1/n` and the sign cancel.
 
 So a model file only has to describe its family (`a`, `∇a`, `∇²a`, `T`,
 `b` and the link), and this file does the rest. That is why the notes'
@@ -66,7 +75,6 @@ def encode_labels(y) -> tuple[np.ndarray, np.ndarray]     # classes (K,), indice
 
 class ExponentialFamily:                  # abstract; one subclass per model file
     n_outputs: int                        # m: 1 for scalar η, K for the categorical
-    def check_y(self, y) -> np.ndarray: ...
     def sufficient_stat(self, y) -> np.ndarray: ...       # (n, m)
     def log_partition(self, eta) -> np.ndarray: ...       # (n,)
     def mean(self, eta) -> np.ndarray: ...                # (n, m)   ∇a(η), inverse link
@@ -80,8 +88,7 @@ class GLM:                                # abstract; base of the three models
     family: ExponentialFamily
     def __init__(self, solver="newton", alpha=0.0, fit_intercept=True,
                  max_iter=None, tol=None,
-                 lr=1.0, line_search=True,            # gd and sgd
-                 batch_size=32, n_epochs=50, seed=0): ...   # sgd only
+                 lr=1.0, line_search=True): ...       # lr, line_search: gd only
     def fit(self, X, y, theta0=None) -> "GLM": ...
     def decision_function(self, X) -> np.ndarray: ...    # η
     def predict_mean(self, X) -> np.ndarray: ...          # E[T(y) | x]
@@ -100,8 +107,8 @@ row-major, `θ = Θ.ravel()`, and reshaped back inside the objective.
 #### `check_X(X, n_features=None)`
 
 The input check for features, shared by `fit` and the prediction methods.
-Labels are checked by the family (`ExponentialFamily.check_y`), because
-what counts as a valid `y` depends on the model.
+Targets are checked once, by each model's `_targets` hook, because what
+counts as a valid `y` depends on the model.
 
 - **Arguments:** `X`, array-like `(n, p)`; `n_features`, if given, the `p`
   the model was fitted with.
@@ -131,9 +138,6 @@ are always 2-D, `(n, m)`, even when `m = 1`, so the base code never
 special-cases scalar families.
 
 - `n_outputs`: `m`, the length of `η` and of `T(y)`.
-- `check_y(y)`: validates targets and returns them as an array the other
-  methods accept. Raises `ValueError` for impossible targets (a Bernoulli
-  `y` outside `{0, 1}`, a negative count).
 - `sufficient_stat(y)`: `T(y)`, shape `(n, m)`. `y` itself for the
   Bernoulli and Poisson, the one-hot vector for the categorical.
 - `log_partition(eta)`: `a(η)`, shape `(n,)`. It must be computed stably
@@ -176,24 +180,26 @@ Hessian with a numerical one, on exactly the function the models minimise.
     with `W = diag(covariance)`, the IRLS form;
   - `n_samples = n`.
 
-  `idx=None` means all rows, per the `optim` contract, and every function
-  slices by `idx` so that SGD sees real minibatches.
+  `idx=None` means all rows, per the `optim` contract. The functions
+  slice by `idx` so the objective honours that contract, although no GLM
+  solver passes minibatches (there is no SGD solver; see `GLM`).
 - **Raises:** `ValueError` if `alpha < 0`, or if `A` and `T` disagree in
   length or `T` does not have `family.n_outputs` columns.
 
 #### `GLM` (class)
 
 The estimator base for the three models: a canonical-link GLM fitted by
-maximum likelihood (with an optional L2 penalty). A subclass sets
-`self.family` and supplies two hooks (below) that translate between the
-user's labels and parameter layout and the base's `(n, m)` and `(d, m)`
-arrays. It is not meant to be instantiated on its own.
+maximum likelihood (with an optional L2 penalty). A subclass supplies
+three hooks (below): one that builds its family, and two that translate
+between the user's labels and parameter layout and the base's `(n, m)`
+and `(d, m)` arrays. It is not meant to be instantiated on its own.
 
 - `__init__(...)`:
-  - `solver`: `"newton"` (`optim.Newton`, which on this loss is IRLS),
-    `"gd"` (`optim.GradientDescent`) or `"sgd"` (`optim.SGD`, the notes'
-    stochastic gradient ascent rule with `batch_size=1`). Anything else
-    raises `ValueError`.
+  - `solver`: `"newton"` (`optim.Newton`, which on this loss is IRLS) or
+    `"gd"` (`optim.GradientDescent`). Anything else raises `ValueError`.
+    There is deliberately no SGD solver: the plan compares GD with Newton,
+    and the notes' stochastic rule for logistic regression is the LMS rule
+    Module 1 already built on `optim.SGD`.
   - `alpha`: L2 penalty, as in `nll_objective`.
   - `fit_intercept`: prepend the ones column, and leave its row
     unpenalised.
@@ -205,19 +211,27 @@ arrays. It is not meant to be instantiated on its own.
     cannot resolve a decrement below about `1e-8` in float64 (the
     prototype stopped with `converged=False` at `optim.Newton`'s `1e-10`).
   - `lr`, `line_search`: GD's step (the first trial step with line search)
-    and whether to backtrack. Line search is on by default because the
-    Poisson loss has no global Lipschitz constant, so no fixed step is
-    safe for every problem. For SGD, `lr` is the fixed step and
-    `line_search` is ignored.
-  - `batch_size`, `n_epochs`, `seed`: passed to `SGD` (no momentum).
-- `fit(X, y, theta0=None)`: checks `X`, turns `y` into `T` through the
-  subclass hook, builds `A` and `nll_objective`, runs the optimiser from
+    and whether to backtrack; ignored by Newton. Line search is on by
+    default because the Poisson loss has no global Lipschitz constant, so
+    no fixed step is safe for every problem. Backtracking only ever
+    *shrinks* the step, so `lr` is also a cap: if it is below `1/L`, GD
+    with line search is slower than a fixed `1/L` step. The prototype hit
+    exactly this (logistic regression, unit-scale features, `1/L ≈ 3.4`:
+    `lr = 1` took 4 times as many iterations as the fixed step, while
+    `lr = 10/L` took fewer). Pass a larger `lr` when the scale is known;
+    the experiment does.
+- `fit(X, y, theta0=None)`: checks `X`, validates and encodes `y` through
+  `_targets`, sets `self.family = _make_family()`, forms
+  `T = family.sufficient_stat(encoded y)`, builds `A` and `nll_objective`, runs the optimiser from
   `theta0` and stores the fitted attributes below. The default start is
   `Θ = 0` except the intercept row, which is `family.link(mean(T))`: the
   maximum-likelihood fit of the intercept-only model. That start is the
-  same for every solver, so iteration counts are comparable. Returns
-  `self`. Raises `ValueError` for a bad `theta0` shape, and
-  `FloatingPointError` (from `optim`) if a fixed-step run diverges.
+  same for every solver, so iteration counts are comparable. At this
+  start the gradient's intercept row is exactly zero (`mean(μ − T) = 0`),
+  which the tests use. Returns `self`. Raises `ValueError` for a bad
+  `theta0` shape, or for `solver="newton"` when `d·m` exceeds
+  `_max_newton_size` (below); `FloatingPointError` (from `optim`) if a
+  fixed-step run diverges.
 - `decision_function(X)`: `η = AΘ`, the linear predictor: `(n,)` for
   `m = 1`, `(n, K)` for the categorical. Raises `RuntimeError` before
   `fit`.
@@ -232,24 +246,42 @@ arrays. It is not meant to be instantiated on its own.
 Subclass hooks (single underscore: part of the subclass contract, not of
 the user interface):
 
-- `_targets(y, fitting)`: returns `T`, `(n, m)`. With `fitting=True` it may
-  learn and store label information (`classes_`); with `fitting=False` it
-  uses the stored information (and rejects unseen labels).
+- `_targets(y, fitting)`: the one place targets are validated. Returns
+  the encoded targets `(n,)` that `family.sufficient_stat` and
+  `family.log_base_measure` accept (0/1, class indices, or counts), and
+  raises `ValueError` for impossible targets. With
+  `fitting=True` it may learn and store label information (`classes_`);
+  with `fitting=False` it uses the stored information (and rejects unseen
+  labels).
+- `_make_family()`: returns the `ExponentialFamily` to fit. `fit` calls it
+  after `_targets(y, fitting=True)`, so a family that depends on the
+  labels (the categorical needs `K`) can be built from `classes_`; the
+  result is stored as `self.family`.
 - `_store(Theta)`: sets the public `coef_` and `intercept_` from the
-  `(d, m)` matrix in the subclass's layout. The default writes
-  `coef_ = Θ[1:, 0]` and `intercept_ = Θ[0, 0]` (the scalar families).
+  `(d, m)` matrix in the subclass's layout. The default, for the scalar
+  families, writes `coef_ = Θ[1:, 0]` and `intercept_ = Θ[0, 0]` with an
+  intercept, and `coef_ = Θ[:, 0]`, `intercept_ = 0.0` without one. Every
+  override must make the same split on `fit_intercept`.
 
-Class attribute `_newton_ridge = 0.0` is passed as `optim.Newton(ridge=…)`.
-`SoftmaxRegression` overrides it, because its Hessian is singular (see
-`design/glm/softmax.md`).
+Class attributes a subclass may override:
+
+- `_newton_ridge = 0.0`: passed as `optim.Newton(ridge=…)`.
+  `SoftmaxRegression` overrides it, because its Hessian is singular (see
+  `design/glm/softmax.md`).
+- `_max_newton_size = 2000`: the largest `d·m` for which `solver="newton"`
+  is allowed. The Hessian is `(d·m)²` floats and costs `O(n·d²·m²)` to
+  build: 32 MB at the cap, but softmax on MNIST (`d = 785`, `K = 10`)
+  would be a `7850 × 7850` matrix, about 0.5 GB, rebuilt every iteration.
+  Above the cap `fit` raises `ValueError` and says to use
+  `solver="gd"`.
 
 #### Internal helpers
 
 | Helper | What it does |
 |---|---|
 | `GLM._design(X)` | `check_X`, then `mlfs.linear.base.add_intercept` |
-| `GLM._make_optimiser()` | Builds `Newton`, `GradientDescent` or `SGD` from the constructor arguments and the solver defaults |
-| `GLM._initial_theta(T, d)` | The default start: zeros, with the intercept row at `family.link(T.mean(0))` |
+| `GLM._make_optimiser(size)` | Checks `size = d·m` against `_max_newton_size` for Newton, then builds `Newton` or `GradientDescent` from the constructor arguments and the solver defaults |
+| `GLM._initial_theta(T, d)` | The default start: zeros, with the intercept row at `family.link(T.mean(0))` when there is an intercept |
 | `GLM._check_fitted()` | Raises `RuntimeError` if `theta_` is not set |
 | `_slope_mask(d, m, fit_intercept)` | `(d, m)` array of ones with row 0 zeroed when there is an intercept |
 
@@ -263,9 +295,10 @@ Fitted attributes of every `GLM`:
 | `coef_` | `(p,)` or `(K, p)` | Slopes, in the subclass's layout (set by `_store`) |
 | `intercept_` | float or `(K,)` | Intercept(s); `0.0` without an intercept |
 | `n_features_in_` | int | `p`, checked by the prediction methods |
-| `loss_history_` | `(k + 1,)` float | `OptimResult.loss_history`: the penalised mean NLL (without `log b`) at the start and after each iteration (epoch for SGD) |
-| `n_iter_` | int | Iterations (epochs for SGD) run |
-| `converged_` | bool | The optimiser's stopping test; always `False` for SGD |
+| `family` | `ExponentialFamily` | From `_make_family()` |
+| `loss_history_` | `(k + 1,)` float | `OptimResult.loss_history`: the penalised mean NLL (without `log b`) at the start and after each iteration |
+| `n_iter_` | int | Iterations run |
+| `converged_` | bool | The optimiser's stopping test |
 
 ### Contracts
 
@@ -278,13 +311,14 @@ Fitted attributes of every `GLM`:
 - With `solver="newton"` or `line_search=True`, `loss_history_` is
   non-increasing (Armijo backtracking accepts only strict decreases). This
   is the plan's "log-likelihood never decreases".
+- Newton is for small problems: `d·m ≤ _max_newton_size`, checked
+  before any Hessian is built.
 - Divergence is loud: a fixed-step run whose loss becomes non-finite raises
   `FloatingPointError`, never returns NaN coefficients.
 
 ### Dependencies
 
-NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`,
-`SGD`); `mlfs.linear.base.add_intercept` (one line of plumbing; it does not
+NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`); `mlfs.linear.base.add_intercept` (one line of plumbing; it does not
 import any Module 1 model). Families use `mlfs.core.numerics` in their own
 files. Used by `logistic.py`, `softmax.py`, `poisson.py`; the three models
 import only this file and `core`, never each other.
@@ -304,13 +338,17 @@ compare with, without adding a fourth model to the package.
    off-diagonal entries and the Kronecker ordering of the Hessian is really
    exercised), `nll_objective(...).grad` passes
    `check_grad` against `.loss` at a random `θ` with `alpha` in
-   `{0, 0.3}`, for `idx=None` and a fixed minibatch. `.hess` matches the
+   `{0, 0.3}` and `fit_intercept` in `{True, False}` (without an
+   intercept every row is penalised), for `idx=None` and a fixed
+   minibatch. `.hess` matches the
    central-difference Jacobian of `.grad` to `1e-6` relative error.
 2. **Agreement with the closed form.** With the Gaussian family and
-   `alpha = 0`, `GLM` with each solver fits the same coefficients as
+   `alpha = 0`, `GLM` with both solvers fits the same coefficients as
    `numpy.linalg.lstsq` on the shared `reg_data` fixture (Newton and GD to
-   `atol=1e-6`; SGD to `atol=5e-2`), and Newton gets there in one
-   iteration because the loss is quadratic. With `alpha > 0` it matches
+   `atol=1e-6`), with and without an intercept, and Newton gets there in
+   one iteration because the loss is quadratic. Without an intercept,
+   `intercept_` is exactly `0.0` and `coef_` has length `p` (the `_store`
+   split). With `alpha > 0` it matches
    `sklearn.linear_model.Ridge(alpha=alpha·n)` (Ridge's loss is a sum) to
    `1e-6`, which checks that the intercept is not penalised.
 3. **Invariants.**
@@ -318,15 +356,18 @@ compare with, without adding a fourth model to the package.
      search.
    - The Hessian from `nll_objective` is symmetric and positive
      semi-definite at random `θ` (smallest eigenvalue `≥ −1e-12`).
-   - The default start puts the intercept at the intercept-only MLE:
-     after `fit` on data with all slopes zero (`X` independent of `y`,
-     `alpha` large), `intercept_` is close to `link(mean(T))`.
+   - The default start puts the intercept at the intercept-only MLE,
+     checked exactly: at `_initial_theta(T, d)` the intercept row of
+     `nll_objective(...).grad` is zero to `1e-12`, for both test
+     families. Each model's test file repeats this for its own family.
 4. **Behaviour and errors.** `check_X` raises on 1-D, empty, NaN and
    wrong-width input; `encode_labels` round-trips string and int labels in
    sorted order; an unknown solver, a negative `alpha` and a wrong-shape
    `theta0` raise `ValueError`; prediction before `fit` raises
-   `RuntimeError`; `X` and `y` are unchanged after `fit`; two SGD fits with
-   the same `seed` agree exactly.
+   `RuntimeError`; `X` and `y` are unchanged after `fit`; Newton on a
+   problem with `d·m` above `_max_newton_size` (lowered on a test
+   subclass, so the test stays small) raises `ValueError` before building
+   a Hessian, and GD on the same problem runs.
 
 Shared classification fixtures for the model tests go in
 `tests/conftest.py`, next to Module 1's regression ones:

@@ -75,8 +75,7 @@ class Categorical(ExponentialFamily):
 class SoftmaxRegression(GLM):
     _newton_ridge = 1e-8
     def __init__(self, solver="newton", alpha=0.0, fit_intercept=True,
-                 max_iter=None, tol=None, lr=1.0, line_search=True,
-                 batch_size=32, n_epochs=50, seed=0): ...
+                 max_iter=None, tol=None, lr=1.0, line_search=True): ...
     # inherited: fit, decision_function, predict_mean, log_likelihood
     def predict_proba(self, X) -> np.ndarray: ...       # (n, K)
     def predict_log_proba(self, X) -> np.ndarray: ...   # (n, K)
@@ -94,10 +93,9 @@ take `η` and `μ` as `(n, K)`.
 
 - `__init__(n_classes)`: sets `n_outputs = K`. Raises `ValueError` if
   `K < 2`.
-- `check_y(y)`: returns integer class indices `(n,)`; raises `ValueError`
-  for values outside `0..K−1` or non-integers. (`SoftmaxRegression`
-  encodes labels before this is called.)
-- `sufficient_stat(y)`: the one-hot matrix `(n, K)`, `np.eye(K)[y]`.
+- `sufficient_stat(y)`: the one-hot matrix `(n, K)`, `np.eye(K)[y]`, for
+  class indices already encoded by `SoftmaxRegression._targets` (the
+  family does not re-check them).
 - `log_partition(eta)`: `numerics.logsumexp(η, axis=1)`, stable for large
   logits.
 - `mean(eta)`: `numerics.softmax(η, axis=1)`.
@@ -116,10 +114,13 @@ take `η` and `μ` as `(n, K)`.
 Multiclass logistic regression as a `GLM` with the `Categorical` family.
 
 - `__init__(...)`: the `GLM` arguments, unchanged.
-- `fit(X, y, theta0=None)`: inherited. Through `_targets` it learns
-  `classes_` with `base.encode_labels` (at least two classes), builds the
-  family with `K = len(classes_)`, then fits. `theta0`, if given, is
-  `(d, K)`.
+- `fit(X, y, theta0=None)`: inherited. `_targets` learns `classes_` with
+  `base.encode_labels` (at least two classes), then `_make_family` builds
+  `Categorical(len(classes_))`. `theta0`, if given, is `(d, K)`.
+  `solver="newton"` is refused above `d·K = 2000` (the base's
+  `_max_newton_size`): softmax is the model that hits it first, since its
+  Hessian is `K²` times larger than logistic regression's on the same
+  features. On MNIST-sized inputs use `solver="gd"`.
 - `decision_function(X)`: inherited; the logits, `(n, K)`.
 - `predict_mean(X)`, `predict_proba(X)`: the softmax probabilities,
   `(n, K)`, columns in the order of `classes_`.
@@ -138,8 +139,9 @@ With `K = 2` it fits the same probabilities as `LogisticRegression` with
 
 | Helper | What it does |
 |---|---|
-| `SoftmaxRegression._targets(y, fitting)` | Encodes labels with `encode_labels` (fitting; also creates `self.family`) or by lookup in `classes_`; raises `ValueError` on fewer than two classes or an unseen label |
-| `SoftmaxRegression._store(Theta)` | Centres `Θ` across classes, then sets `coef_ = Θ[1:].T` `(K, p)` and `intercept_ = Θ[0]` `(K,)`; also writes the centred `Θ` back to `theta_` |
+| `SoftmaxRegression._targets(y, fitting)` | Encodes labels to `(n,)` class indices with `encode_labels` (fitting) or by lookup in `classes_`; raises `ValueError` on fewer than two classes or an unseen label |
+| `SoftmaxRegression._make_family()` | Returns `Categorical(len(self.classes_))` |
+| `SoftmaxRegression._store(Theta)` | Centres `Θ` across classes, then splits on `fit_intercept`: `coef_ = Θ[1:].T` `(K, p)` and `intercept_ = Θ[0]` `(K,)` with an intercept, `coef_ = Θ.T` and `intercept_ = zeros(K)` without; also writes the centred `Θ` back to `theta_` |
 
 ### Classes and data structures
 
@@ -148,7 +150,6 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 | Field | Type | Meaning |
 |---|---|---|
 | `classes_` | `(K,)` | The labels, sorted |
-| `family` | `Categorical` | Built in `fit`, since `K` is known only then |
 | `theta_` | `(d, K)` float | Centred: every row sums to zero over classes |
 | `coef_` | `(K, p)` float | Row `k` is `θₖ` without the intercept: scikit-learn's layout |
 | `intercept_` | `(K,)` float | Sums to zero |
@@ -181,7 +182,8 @@ NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
      `Σ log_partition` at random `η`, and `covariance` matches the
      numerical Jacobian of `mean` row by row.
    - The loss: `nll_objective(Categorical(K), A, Y, alpha)` passes
-     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}`; its gradient,
+     `check_grad` at a random `θ` for `alpha` in `{0, 0.1}` and
+     `fit_intercept` in `{True, False}`; its gradient,
      reshaped to `(d, K)`, equals notes eq. 2.19 divided by `n`, computed
      column by column; its Hessian matches the numerical Jacobian of the
      gradient to `1e-6`.
@@ -192,8 +194,9 @@ NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
    `atol=1e-5`, and `predict_proba` to `atol=1e-6`. For `alpha = 0`,
    `predict_proba` matches to `atol=1e-6` and the centred coefficients to
    `atol=1e-5`. (The prototype agreed to about `1.2e-7`; scikit-learn's
-   L-BFGS tolerance, not ours, is the limit.) GD with line search matches
-   to `atol=1e-5`.
+   L-BFGS tolerance, not ours, is the limit.) The same holds with
+   `fit_intercept=False`, where `intercept_` is all zeros. GD with line
+   search matches to `atol=1e-5`.
 3. **Invariants.**
    - **Newton converges in under 10 iterations** for every `alpha` above.
    - **The log-likelihood never decreases**: `loss_history_` is
@@ -205,6 +208,9 @@ NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
      `alpha` in `{0, 0.01}`, ends with every row of `Θ` summing to zero
      within `1e-6`, so the optimiser did not drift along the null space.
      With `ridge=0` the prototype failed it at `alpha = 0.01`.
+   - **Default start.** At the default start (intercepts
+     `link(class frequencies)`, slopes zero) the gradient's intercept row
+     is zero to `1e-12`.
    - **Shift invariance**: adding the same vector to every column of
      `theta_` leaves `predict_proba` unchanged.
    - **The Hessian's null space**: at a random `θ` with `alpha = 0` the
@@ -223,7 +229,8 @@ NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`, `encode_labels`);
    raises in `score`; `predict_proba` rows sum to 1;
    `predict_log_proba` equals `log(predict_proba)` where the latter is
    finite; `predict` is the argmax of `predict_proba`; inputs are not
-   modified.
+   modified; with `p = 600` features and `K = 4` (`d·K` above 2000),
+   `solver="newton"` raises `ValueError` and `solver="gd"` fits.
 
 ## Code walkthrough
 
