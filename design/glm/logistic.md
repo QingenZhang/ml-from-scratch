@@ -120,9 +120,11 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
   `mean NLL + (α/2)‖w‖²`. scikit-learn minimises `Σ NLL + (α_sk/2)‖w‖²`
   (from version 1.10, where `alpha` replaced `C`; before 1.10,
   `C = 1/α_sk`). So `α_sk = α·n`, or `C = 1/(α·n)` on older versions, and
-  `alpha = 0` is `alpha=0` (or `penalty=None` before 1.10). The test helper
-  picks the right keyword from `sklearn.__version__`, because CI installs
-  the newest scikit-learn and `C` is deprecated there.
+  `alpha = 0` is `C = ∞`. The tests build the reference model with the
+  shared `sk_logistic` fixture in `tests/conftest.py` (added by the
+  Module 1 cleanup), passing `C = 1/(α·n)` or `C = np.inf`; the fixture
+  turns that into `alpha` on scikit-learn 1.10 and later, where `C` is
+  deprecated, and CI installs the newest release.
 - **The unpenalised MLE needs overlapping classes.** On linearly separable
   data with `alpha = 0` the likelihood keeps increasing as `‖θ‖ → ∞`: GD
   never stops and Newton's steps grow. Nothing in the code prevents this

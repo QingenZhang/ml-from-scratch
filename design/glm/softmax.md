@@ -157,7 +157,8 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 ### Contracts
 
 - **Penalty mapping to scikit-learn**: the same as logistic regression,
-  `α_sk = α·n` (or `C = 1/(α·n)` before scikit-learn 1.10). scikit-learn's
+  `α_sk = α·n` (or `C = 1/(α·n)` before scikit-learn 1.10), built with
+  the same `sk_logistic` fixture. scikit-learn's
   multinomial loss with an L2 penalty also has class-centred coefficients
   at its optimum, so `coef_` compares directly. Its intercepts are
   reported centred as well, as the prototype confirmed.
