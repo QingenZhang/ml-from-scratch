@@ -48,8 +48,9 @@ derivation.
 | `mlfs/core/metrics.py` | [core/metrics.md](core/metrics.md) | Done |
 | `mlfs/core/splits.py` | [core/splits.md](core/splits.md) | Done |
 | `mlfs/core/kernels.py` | [core/kernels.md](core/kernels.md) | Done |
-| `mlfs/linear/ols.py` | [linear/ols.md](linear/ols.md) | Not yet |
-| `mlfs/linear/lms.py` | [linear/lms.md](linear/lms.md) | Not yet |
+| `mlfs/linear/base.py` | [linear/base.md](linear/base.md) | Done |
+| `mlfs/linear/ols.py` | [linear/ols.md](linear/ols.md) | Done |
+| `mlfs/linear/lms.py` | [linear/lms.md](linear/lms.md) | Done |
 | `mlfs/linear/ridge.py` | [linear/ridge.md](linear/ridge.md) | Not yet |
 | `mlfs/linear/lasso.py` | [linear/lasso.md](linear/lasso.md) | Not yet |
-| `mlfs/linear/lwr.py` | [linear/lwr.md](linear/lwr.md) | Not yet |
+| `mlfs/linear/lwr.py` | [linear/lwr.md](linear/lwr.md) | Done |

@@ -1,6 +1,6 @@
 # `mlfs/linear/lwr.py`
 
-Status: Design (optional in `BUILD_PLAN.md`: cut first if Module 1 overruns)
+Status: Walkthrough done (optional in `BUILD_PLAN.md`: cut first if Module 1 overruns)
 Module: 1, linear regression
 Derivation: `notes/linear.md` (notes 1.4, locally weighted linear regression)
 
@@ -87,6 +87,9 @@ The LWR model. It does not inherit `LinearModel`, because it has no single
 | Helper | What it does |
 |---|---|
 | `_solve_weighted(A, y, w, rcond)` | Weighted least squares via `ols.solve_svd(√w · A, √w · y)`; shared by `local_fit` and `predict` |
+| `_check_tau(tau)` | Raises `ValueError` unless `tau > 0`; shared by the class and `lwr_weights` |
+| `LocallyWeightedRegression._check_query(X)` | Raises `RuntimeError` before `fit` and `ValueError` on a wrong column count |
+| `LocallyWeightedRegression._split(theta)` | Splits θ into `(coef, intercept)` |
 
 ### Classes and data structures
 
@@ -109,7 +112,7 @@ Attributes of a fitted `LocallyWeightedRegression`:
 ### Dependencies
 
 NumPy; `mlfs.core.kernels.squared_distances`; `mlfs.core.metrics.r2_score`;
-`mlfs.linear.ols.solve_svd`. Nothing depends on it.
+`mlfs.linear.base` (`check_Xy`, `add_intercept`); `mlfs.linear.ols.solve_svd`. Nothing depends on it.
 
 ## Tests
 
@@ -142,4 +145,64 @@ so the reference is a weighted `LinearRegression` at each query point.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `lwr_weights`
+
+```python
+D = squared_distances(X_query, X_train)      # (m, n)
+D -= D.min(axis=1, keepdims=True)
+return np.exp(-D / (2 * tau**2))
+```
+
+All query-to-training distances come from one call to
+`kernels.squared_distances`, so the weights are computed without a Python
+loop. Subtracting each row's minimum before the exponential is the
+log-sum-exp idea again. Weighted least squares does not change when every
+weight is multiplied by the same constant, so shifting the exponent changes
+no answer. It does guarantee that the nearest training point has weight
+exactly 1, so the weights cannot all underflow to zero when the query is
+far away or `τ` is tiny.
+
+### `_solve_weighted`
+
+```python
+sw = np.sqrt(w)
+theta, _, _ = solve_svd(A * sw[:, None], y * sw, rcond)
+```
+
+`Σ wᵢ (aᵢᵀθ − yᵢ)² = ‖√W (Aθ − y)‖²`, so scaling each row by `√wᵢ`
+turns weighted least squares into ordinary least squares. The SVD solver
+from `ols.py` then handles the case where only a few weights are
+non-negligible and the local problem is rank-deficient (small `τ`). There
+it returns the minimum-norm line through the nearby points instead of
+failing.
+
+### `LocallyWeightedRegression`
+
+- `fit` copies `X` and `y` through `base.check_Xy` and caches the design
+  `_A` (with the ones column from `base.add_intercept`). Nothing is learned here.
+- `local_fit(x)` computes one row of weights and solves one weighted
+  problem, then splits θ into `(coef, intercept)`.
+- `predict(X)` computes the full `(m, n)` weight matrix at once, then loops
+  over query rows, solving one weighted problem each and evaluating its
+  line at that row. The loop is over queries, not training samples, and
+  each iteration is a different least-squares problem, so it cannot be
+  merged into one solve.
+
+### What the tests show
+
+- With `τ = 1e6` every weight is 1 and LWR is global OLS.
+- On noiseless linear data every local fit is the true line, whatever `τ`.
+- With `τ = 1e-3` on 1-D data, each training point's neighbours have
+  weight about `exp(−spacing² / 2e-6) ≈ 0`, so the local fit passes through
+  that point and the prediction equals its `y`.
+- A query far outside the data with `τ = 0.05` would give all-zero weights
+  without the shift. With it, the prediction is finite.
+
+### Changes from the design
+
+- Added internal helpers `_check_tau` (shared validation of `τ`),
+  `LocallyWeightedRegression._check_query` (fitted and shape checks) and
+  `._split` (θ to `(coef, intercept)`), and the cached design `_A`.
+- `fit_intercept` uses `base.add_intercept`, shared with `lms.py`. (It
+  first imported a private helper from `lms.py`; that moved to `base.py`
+  on 12 Dec 2026.)

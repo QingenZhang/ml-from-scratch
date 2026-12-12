@@ -69,10 +69,10 @@ average, so `alpha` means the same thing here as in
 
 - `__init__(alpha=1.0, solver="cholesky", fit_intercept=True)`: the
   penalty strength and the solver for `ridge_solve`.
-- `fit(X, y)`: centres the data with `ols.center_data` (so the intercept is
+- `fit(X, y)`: centres the data with `base.center_data` (so the intercept is
   not penalised), calls `ridge_solve`, sets `coef_` and `intercept_`, and
   returns `self`. Raises what `ridge_solve` raises.
-- `predict(X)`, `score(X, y)`: inherited from `LinearModel`.
+- `predict(X)`, `score(X, y)`: inherited from `base.LinearModel`.
 
 #### Internal helpers
 
@@ -100,7 +100,7 @@ Fitted attributes of `Ridge`:
 
 ### Dependencies
 
-NumPy; `mlfs.core.numerics.cholesky_solve`; `mlfs.linear.ols`
+NumPy; `mlfs.core.numerics.cholesky_solve`; `mlfs.linear.base`
 (`LinearModel`, `center_data`). Used by the Module 1 experiment and as the
 reference for Module 4's kernel ridge regression.
 

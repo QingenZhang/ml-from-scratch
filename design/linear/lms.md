@@ -1,6 +1,6 @@
 # `mlfs/linear/lms.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 1, linear regression
 Derivation: `notes/linear.md` (notes 1.1, the LMS algorithm)
 
@@ -96,13 +96,12 @@ update is `θ ← θ − (lr/n)·Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾`: 
   and stores the fitted attributes below. Returns `self`. Raises
   `FloatingPointError` (from `optim`) if the loss diverges, which is what a
   too-large `lr` does, and `ValueError` if `theta0` has the wrong length.
-- `predict(X)`, `score(X, y)`: inherited from `LinearModel`.
+- `predict(X)`, `score(X, y)`: inherited from `base.LinearModel`.
 
 #### Internal helpers
 
 | Helper | What it does |
 |---|---|
-| `_design(X, fit_intercept)` | Returns `X` with a leading column of ones prepended, or a float copy of `X` |
 | `LMSRegressor._make_optimiser()` | Builds the `GradientDescent` or `SGD` instance from the constructor arguments |
 
 ### Classes and data structures
@@ -130,7 +129,8 @@ Fitted attributes of `LMSRegressor`:
 ### Dependencies
 
 NumPy; `mlfs.core.optim` (`Objective`, `GradientDescent`, `SGD`);
-`mlfs.linear.ols.LinearModel` for `predict` and `score`. Used by the tests
+`mlfs.linear.base` (`LinearModel` for `predict` and `score`, `check_Xy`,
+`add_intercept` for the ones column). It does not import `ols.py`. Used by the tests
 and the understanding gate; no later module depends on it (Module 2's GLMs
 build their own objectives in the same pattern).
 
@@ -174,4 +174,66 @@ build their own objectives in the same pattern).
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `squared_loss_objective`
+
+```python
+def rows(idx):
+    return (X, y) if idx is None else (X[idx], y[idx])
+
+loss = 0.5 * r @ r / len(yb)                  # r = Xb θ − yb
+grad = Xb.T @ (Xb @ θ − yb) / len(yb)
+hess = Xb.T @ Xb / len(Xb)
+```
+
+`rows` applies the `optim` contract in one place: `idx=None` means all
+rows, otherwise only the minibatch. All three functions divide by the batch
+size, so they are averages and a minibatch value is on the same scale as
+the full-data value. The gradient `Xᵀ(Xθ − y)/n` is the notes'
+`Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾` divided by `n`. The Hessian does not depend on
+θ, because the loss is exactly quadratic.
+
+### The ones column (`base.add_intercept`)
+
+`fit` prepends a column of ones with `base.add_intercept`, the notes'
+`x₀ = 1`, so that `θ₀` is the intercept and the same update rule fits it.
+
+### `LMSRegressor.fit`
+
+1. Check shapes and build the design `A` (with or without the ones
+   column).
+2. Start from `theta0`, or zeros of length `p + 1` (or `p`).
+3. `_make_optimiser` builds either
+   `GradientDescent(lr, max_iter, tol, line_search)` or
+   `SGD(lr, momentum, batch_size, n_epochs, shuffle, seed)`.
+4. Run `minimize` on `squared_loss_objective(A, y)`, then split θ into
+   `intercept_ = θ[0]` and `coef_ = θ[1:]`, and copy the loss history,
+   iteration count and convergence flag from the `OptimResult`.
+
+All the iteration happens in `mlfs.core.optim`, so this file only describes
+the problem. With the defaults for the stochastic solver (`batch_size=1`,
+`momentum=0`), each `SGD` step is
+
+  `θ ← θ − lr · x⁽ⁱ⁾ (θᵀx⁽ⁱ⁾ − y⁽ⁱ⁾)`,
+
+which is the notes' LMS rule with `α = lr`.
+
+### What the tests show
+
+- **The step-size bound.** Batch GD on a quadratic multiplies the error
+  along each eigenvector of `AᵀA/n` by `1 − lr·λ`. With `lr = 1.9/L` every
+  factor has magnitude below 1 and the loss falls monotonically. With
+  `lr = 2.1/L` the top factor is `−1.1`, so that component doubles in about
+  7 steps, and the loss overflows to inf, which `optim` turns into a
+  `FloatingPointError`.
+- **SGD's noise floor.** With a fixed step, SGD does not converge. It ends
+  up in a cloud around the optimum whose size shrinks with `lr`: 200 epochs
+  at `lr = 0.002` end closer to OLS than at `lr = 0.02`.
+- **Newton.** The loss is exactly quadratic, so one Newton step lands on
+  the OLS solution (`n_iter == 1`).
+
+### Changes from the design
+
+The ones-column helper (`_design`) and the base class moved to `base.py`
+(12 Dec 2026), so this file no longer imports `ols.py`. Otherwise no
+changes to the interface. The "smaller step gets closer" test uses 200 epochs
+for both runs, so that the slower run has time to reach its noise floor.
