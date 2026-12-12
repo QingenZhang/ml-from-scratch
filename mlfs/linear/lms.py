@@ -16,7 +16,8 @@ from typing import Optional
 import numpy as np
 
 from mlfs.core.optim import SGD, GradientDescent, Objective
-from mlfs.linear.base import LinearModel, add_intercept, check_Xy
+from mlfs.core.validation import add_intercept, check_Xy
+from mlfs.linear.base import LinearModel
 
 Array = np.ndarray
 

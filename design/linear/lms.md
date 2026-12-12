@@ -148,8 +148,8 @@ Fitted attributes of `LMSRegressor`:
 ### Dependencies
 
 NumPy; `mlfs.core.optim` (`Objective`, `GradientDescent`, `SGD`);
-`mlfs.linear.base` (`LinearModel` for `predict` and `score`, `check_Xy`,
-`add_intercept` for the ones column). It does not import `ols.py`. Used by the tests
+`mlfs.linear.base` (`LinearModel` for `predict` and `score`) and
+`mlfs.core.validation` (`check_Xy`, `add_intercept` for the ones column). It does not import `ols.py`. Used by the tests
 and the understanding gate; no later module depends on it (Module 2's GLMs
 build their own objectives in the same pattern).
 
@@ -214,9 +214,9 @@ the full-data value. The gradient `Xᵀ(Xθ − y)/n` is the notes'
 `Σ (h(x⁽ⁱ⁾) − y⁽ⁱ⁾) x⁽ⁱ⁾` divided by `n`. The Hessian does not depend on
 θ, because the loss is exactly quadratic.
 
-### The ones column (`base.add_intercept`)
+### The ones column (`core.validation.add_intercept`)
 
-`fit` prepends a column of ones with `base.add_intercept`, the notes'
+`fit` prepends a column of ones with `core.validation.add_intercept`, the notes'
 `x₀ = 1`, so that `θ₀` is the intercept and the same update rule fits it.
 
 ### `LMSRegressor.fit`

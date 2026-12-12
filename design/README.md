@@ -65,6 +65,26 @@ differs between models:
 
 Later modules add their rows here rather than starting a second table.
 
+### Test file names
+
+Each implementation file `mlfs/<package>/<file>.py` is tested in
+`tests/test_<file>.py`, because pytest cannot collect two test files with
+the same name, and the short form reads best. The rules, in order:
+
+1. **File name used in more than one package** (today: `base.py` in
+   `linear` and `glm`): `tests/test_<package>_<file>.py`, for every
+   package, e.g. `test_linear_base.py`, `test_glm_base.py`. When a new
+   file reuses an existing name, rename the existing test file to the
+   prefixed form in the same pull request.
+2. **Experiment script** `experiments/<script>.py`:
+   `tests/test_experiment_<script>.py`, e.g.
+   `test_experiment_linear_double_descent.py`.
+3. **A check that spans a whole package** rather than one file:
+   `tests/test_<package>_<topic>.py`, e.g. `test_linear_cross_val.py`.
+4. Otherwise: `tests/test_<file>.py`.
+
+Shared fixtures live in `tests/conftest.py`, grouped by module.
+
 **scikit-learn versions.** Tests build `LogisticRegression` through the
 `sk_logistic` fixture in `tests/conftest.py`, which passes `C` or `alpha`
 depending on the installed version (`C` is deprecated in 1.10 and removed
@@ -80,6 +100,7 @@ in 1.14).
 | `mlfs/core/metrics.py` | [core/metrics.md](core/metrics.md) | Done |
 | `mlfs/core/splits.py` | [core/splits.md](core/splits.md) | Done |
 | `mlfs/core/kernels.py` | [core/kernels.md](core/kernels.md) | Done |
+| `mlfs/core/validation.py` | [core/validation.md](core/validation.md) | Done |
 | `mlfs/linear/base.py` | [linear/base.md](linear/base.md) | Done |
 | `mlfs/linear/ols.py` | [linear/ols.md](linear/ols.md) | Done |
 | `mlfs/linear/lms.py` | [linear/lms.md](linear/lms.md) | Done |

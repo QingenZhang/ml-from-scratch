@@ -75,3 +75,11 @@ def test_mismatched_or_empty_inputs_raise(metric):
         metric([], [])
     with pytest.raises(ValueError):
         metric(np.ones((2, 2)), np.ones((2, 2)))
+
+
+@pytest.mark.parametrize("metric", [accuracy_score, mean_squared_error, r2_score])
+def test_column_prediction_raises(metric):
+    # An (n, 1) prediction must not broadcast against (n,) into an (n, n) matrix.
+    y = np.array([1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="1-d"):
+        metric(y, y[:, None])

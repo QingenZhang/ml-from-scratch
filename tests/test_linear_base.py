@@ -1,31 +1,9 @@
 import numpy as np
 import pytest
 
-from mlfs.linear.base import LinearModel, add_intercept, center_data, check_Xy
-
-
-def test_check_Xy_copies_and_validates(rng):
-    X, y = rng.normal(size=(5, 2)), rng.normal(size=5)
-    Xc, yc = check_Xy(X, y)
-    Xc[0, 0] = yc[0] = 99.0
-    assert X[0, 0] != 99.0 and y[0] != 99.0
-    with pytest.raises(ValueError):
-        check_Xy(X[:, 0], y)
-    with pytest.raises(ValueError):
-        check_Xy(X, y[:, None])
-    with pytest.raises(ValueError):
-        check_Xy(X, y[:-1])
-
-
-def test_add_intercept(rng):
-    X = rng.normal(size=(4, 3))
-    A = add_intercept(X)
-    assert A.shape == (4, 4)
-    np.testing.assert_array_equal(A[:, 0], 1.0)
-    np.testing.assert_array_equal(A[:, 1:], X)
-    B = add_intercept(X, fit_intercept=False)
-    np.testing.assert_array_equal(B, X)
-    assert B is not X
+from mlfs.linear import (Lasso, LinearRegression, LMSRegressor,
+                         LocallyWeightedRegression, Ridge)
+from mlfs.linear.base import LinearModel, center_data
 
 
 def test_center_data(rng):
@@ -52,3 +30,22 @@ def test_linear_model_predict_and_score(rng):
     with pytest.raises(ValueError):
         model.predict(X[:, :1])
     assert model.score(X, X @ model.coef_ + 0.5) == 1.0
+
+
+MODELS = [LinearRegression, LMSRegressor, Ridge, Lasso, LocallyWeightedRegression]
+
+
+@pytest.mark.parametrize("cls", MODELS, ids=lambda c: c.__name__)
+def test_models_reject_nan_and_empty_input(rng, cls):
+    # The shared core.validation check fails first, with a clear message,
+    # instead of an SVD or Cholesky failure deep inside the solver.
+    X, y = rng.normal(size=(20, 3)), rng.normal(size=20)
+    Xnan = X.copy()
+    Xnan[0, 0] = np.nan
+    with pytest.raises(ValueError, match="NaN"):
+        cls().fit(Xnan, y)
+    with pytest.raises(ValueError, match="no rows"):
+        cls().fit(X[:0], y[:0])
+    model = cls().fit(X, y)
+    with pytest.raises(ValueError, match="NaN"):
+        model.predict(Xnan)

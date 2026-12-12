@@ -146,7 +146,7 @@ computations and calls `plot`.
 
 `mlfs.glm.base.nll_objective`, `mlfs.glm.logistic.Bernoulli` and
 `LogisticRegression` (for the start and the cross-check),
-`mlfs.linear.base.add_intercept`, `mlfs.core.optim`, NumPy, matplotlib.
+`mlfs.core.validation.add_intercept`, `mlfs.core.optim`, NumPy, matplotlib.
 
 ## Tests
 

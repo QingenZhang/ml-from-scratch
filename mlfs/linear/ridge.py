@@ -12,7 +12,8 @@ from __future__ import annotations
 import numpy as np
 
 from mlfs.core.numerics import cholesky_solve
-from mlfs.linear.base import LinearModel, center_data, check_Xy
+from mlfs.core.validation import check_Xy
+from mlfs.linear.base import LinearModel, center_data
 
 Array = np.ndarray
 
