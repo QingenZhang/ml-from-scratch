@@ -1,6 +1,6 @@
 # `mlfs/glm/logistic.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs
 Derivation: `notes/glm.md` (notes 2.1 logistic regression, 2.4 Newton's
 method, 3.1 the Bernoulli as an exponential family, 3.2.2 logistic
@@ -202,8 +202,61 @@ overlapping classes) unless stated.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `Bernoulli`
+
+```python
+sufficient_stat(y) = y[:, None]
+log_partition(η)   = −log_sigmoid(−η)        # log(1 + e^η), finite at ±1000
+mean(η)            = sigmoid(η)
+covariance(η)      = (σ(1 − σ))[:, :, None]
+link(μ)            = log μ − log1p(−μ)        # raises unless 0 < μ < 1
+```
+
+Five one-liners: everything else is inherited. `log1p(−μ)` is used for
+`log(1 − μ)` because it is accurate when `μ` is small.
+
+### `LogisticRegression`
+
+- `_targets(y, fitting=True)` calls `encode_labels`, requires exactly two
+  classes (and suggests `SoftmaxRegression` for more), stores `classes_`
+  and returns the 0/1 indices. With `fitting=False` it calls the base's
+  `_lookup_labels`.
+- `_make_family()` returns `Bernoulli()`; `_store` is the base default.
+- `predict_proba` stacks `[1 − p, p]` from `predict_mean`.
+- `predict` thresholds the logit at 0 and indexes `classes_`, so string
+  labels come back as strings.
+- `score` first runs `_lookup_labels` on `y` so an unseen label raises
+  instead of silently counting as wrong, then calls `accuracy_score`.
+
+### Tracing one Newton step (the gate's trace step)
+
+On `binary_data` with `alpha = 0`, from the default start (intercept
+`logit(ȳ)`, slopes 0), Newton took 6 iterations, with the gap to the optimum roughly
+squaring at each step once it was close.
+The IRLS test checks the identity behind that: one undamped Newton step
+from `θ` equals the weighted least-squares fit of the working response
+`z = Aθ + (y − μ)/w` with weights `w = μ(1 − μ)`.
+
+### What the tests show
+
+- **scikit-learn agreement.** Newton matches
+  `LogisticRegression(solver="newton-cholesky")` to about `4e-11`
+  (`alpha = 0`) and `7e-9` (`alpha = 0.01`); GD with line search to about
+  `2e-5` at the default `tol=1e-6`, so the test runs GD with `tol=1e-9`.
+- **Iterations.** Newton: 6, 5, 3 for `alpha = 0, 0.01, 1`. GD with line
+  search: 345, 190, 32.
+- **Separable data.** With `alpha = 0`, `‖coef_‖` keeps growing with
+  `max_iter` (100, 1000, 10 000): the MLE does not exist.
 
 ### Changes from the design
 
-*Added after implementation.*
+- **`link(mean(η)) = η` is tested to `1e-10` only for `η ≤ 5`.** For
+  large positive `η`, `μ = 1 − e^{−η}` is itself stored with an absolute
+  error of about `1e-16`, so `log(1 − μ)` can only be recovered to about
+  `eps·e^{η}` (about `1e-3` relative at `η = 30`). That is a float64 limit,
+  not a bug in `link`, so above `η = 5` the test checks that
+  conditioning-aware bound instead.
+- **GD's scikit-learn comparison uses `tol=1e-9`.** At the default
+  `tol=1e-6` on the gradient norm, GD stops about `2e-5` from the optimum,
+  outside the planned `atol=1e-5`.
+- `score` rejects an unseen label explicitly before computing accuracy.

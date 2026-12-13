@@ -1,6 +1,6 @@
 # `experiments/glm_newton_vs_gd.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs (the module's experiment, step 5)
 Derivation: notes 2.4 (Newton's method); the GD step-size bound from
 `notes/glm.md`
@@ -169,8 +169,65 @@ keep it fast:
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `make_problem`
+
+Scales `sⱼ = logspace(0, −½·log₁₀ κ, p)`, i.e. from 1 down to `1/√κ`, so
+the per-feature variances span a factor of `κ`. True weights are
+`0.5·w/s`, so `sⱼ·θⱼ` (each feature's contribution to the logit) is the
+same size whatever the scale.
+
+### `_counting` and `run_solvers`
+
+`_counting` returns `dataclasses.replace(objective, loss=…, grad=…)`: a
+copy whose `loss` increments a counter and whose `grad` appends the
+counter's current value to a log. Both optimisers call `grad` exactly once
+per iteration, at the start, so log entry `k` is the number of loss
+evaluations spent to reach `loss_history[k]`. When a run ends without a
+final `grad` call (Newton hitting `max_iter`), the log is padded with the
+final count so it has the same length as the history.
+
+`run_solvers` builds `nll_objective(Bernoulli(), A, y[:, None])` once,
+computes `L = λ_max(AᵀA)/(4n)`, takes the start from
+`LogisticRegression._initial_theta`, and runs fixed-step GD (`1/L`),
+line-search GD (from `10/L`), both with `tol=1e-12` and
+`max_iter=100 000`, and `optim.Newton(tol=1e-8)`. `J*` is Newton's final
+loss; gaps are floored at `1e-16`.
+
+### `cost_vs_kappa`, `plot`, `main`
+
+`cost_vs_kappa` reads off, per solver and `κ`, the first iteration with
+gap below `tol` and the evaluation count at that iteration. `plot` draws
+the left panel on a linear iteration axis with a log gap axis, so GD's
+linear convergence is a straight line and Newton is a cliff, and the right
+panel on log-log axes with solid lines for iterations and dashed for loss
+evaluations. `main` prints the sweep and saves
+`experiments/glm_newton_vs_gd.png`. The whole run takes about 5 seconds.
+
+### Results (seed 0)
+
+| κ | Newton iterations / evals | GD fixed `1/L` | GD line search from `10/L` |
+|---|---|---|---|
+| 1 | 4 / 5 | 26 / 27 | 16 / 46 |
+| 10 | 4 / 5 | 153 / 154 | 45 / 124 |
+| 100 | 4 / 5 | 1381 / 1382 | 410 / 1092 |
+| 1000 | 4 / 5 | 13 392 / 13 393 | 3918 / 10 321 |
+
+They reproduce the prototype's table. GD's cost grows by about 10 per
+decade of `κ`, and line search saves iterations but spends 2.5 to 3 loss
+evaluations per iteration, so on evaluations it is only slightly ahead of
+the fixed step.
 
 ### Changes from the design
 
-*Added after implementation.*
+- `cost_vs_kappa` also takes `**problem` keyword arguments (passed to
+  `make_problem`), so the test can use `n = 200`.
+- `run_solvers` also returns each run's final `theta`, which the test
+  compares with `LogisticRegression().fit`.
+- The eigenvalue-ratio test draws `n = 2000` rather than 200: at `n = 200`
+  the sample covariance of 10 features has a spread of about 2.5 even at
+  `κ = 1`, from sampling noise alone.
+- The "gap is non-increasing" check allows rises of up to `1e-15` for
+  fixed-step GD. It has no strict-decrease guard, so once it reaches
+  round-off level its loss can tick up by one ulp (`1.1e-16`). That made
+  the first CI run fail on NumPy 2.5.5; locally the `1e-16` gap floor
+  happened to hide it. Line search and Newton are still checked strictly.

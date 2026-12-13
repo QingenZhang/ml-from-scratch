@@ -1,6 +1,6 @@
 # `mlfs/glm/softmax.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs
 Derivation: `notes/glm.md` (notes 2.3 multi-class classification, eqs.
 2.9 to 2.19; 3.1 to 3.2 for the GLM view)
@@ -246,8 +246,58 @@ NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`en
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `Categorical`
+
+```python
+sufficient_stat(y) = eye(K)[y]                              # one-hot
+log_partition(η)   = logsumexp(η, axis=1)
+mean(η)            = softmax(η, axis=1)
+covariance(η)      = −einsum("ik,iq->ikq", φ, φ); C[:, k, k] += φ   # diag(φ) − φφᵀ
+link(μ)            = log μ − mean(log μ)                    # centred logits
+```
+
+`covariance` builds every row's outer product at once and then adds `φ`
+on the diagonals by fancy indexing, so there is no loop over examples.
+`link` centres the logits, so the default start
+`link(class frequencies)` already has intercepts summing to zero; that is
+what keeps Newton's iterates centred from the first step.
+
+### `SoftmaxRegression`
+
+- `_newton_ridge = 1e-8` is passed to `optim.Newton`, which adds it to the
+  diagonal before the Cholesky factorisation. It damps the null-space
+  direction `v ⊗ 1_K` (Hessian eigenvalue 0) to a step of zero, while
+  changing a step along any other direction by a relative `1e-8 / λ`.
+- `_targets` and `_make_family` mirror logistic regression's, with "at
+  least two classes" and `Categorical(len(classes_))`.
+- `_store(Θ)` subtracts the row means over classes, writes the centred
+  matrix back to `theta_`, and splits it: `coef_ = Θ[1:].T` `(K, p)` and
+  `intercept_ = Θ[0]`, or `coef_ = Θ.T` and zero intercepts.
+- `predict_log_proba` applies `log_softmax` to the logits, `predict` takes
+  the argmax of the logits (no exponentials needed).
+
+### What the tests show
+
+- **scikit-learn agreement.** Newton matches scikit-learn's multinomial
+  `LogisticRegression` to about `1e-7` in `coef_` for every `alpha`
+  (scikit-learn's L-BFGS tolerance is the limit). For `alpha = 0`,
+  scikit-learn's coefficients are compared after centring them.
+- **Iterations.** Newton: 7, 6, 3 for `alpha = 0, 0.01, 1`; GD with line
+  search: 615, 261, 44.
+- **No drift.** Running `optim.Newton` with the ridge directly on
+  `nll_objective`, bypassing `_store`, ends with every row of `Θ` summing
+  to zero within `1e-6`.
+- **The null space.** At a random `θ` the Hessian has rank `d(K − 1)` and
+  annihilates `v ⊗ 1_K`, in the row-major order of `θ`, which is
+  `np.kron(v, ones(K))`.
+- **`K = 2`.** On `binary_data` the probabilities equal logistic
+  regression's to `1e-8`, and `coef_[1] − coef_[0]` equals the logistic
+  `coef_`.
 
 ### Changes from the design
 
-*Added after implementation.*
+- The `alpha = 0` scikit-learn comparison is part of the same
+  parametrised test as the penalised ones, and also checks `coef_` (after
+  centring scikit-learn's), not only `predict_proba`.
+- `score` rejects an unseen label explicitly before computing accuracy.
+- Otherwise as designed.

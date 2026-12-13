@@ -1,6 +1,6 @@
 # `mlfs/glm/poisson.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs (optional: cut first if the module overruns)
 Derivation: `notes/glm.md` (notes 3.1 and 3.2; the notes name the Poisson
 as an exponential family and leave the details to the problem set)
@@ -197,8 +197,50 @@ NumPy and the standard library's `math.lgamma`; `mlfs.glm.base`
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `Poisson`
+
+```python
+sufficient_stat(y) = y[:, None]
+log_partition(η)   = exp(η[:, 0])            # under errstate(over="ignore")
+mean(η)            = exp(η)
+covariance(η)      = mean(η)[:, :, None]
+link(μ)            = log μ                    # raises unless μ > 0
+log_base_measure(y)= −lgamma(y + 1)           # math.lgamma, vectorised
+```
+
+An overflowing trial step gives `inf` silently; `optim`'s backtracking
+counts a non-finite trial loss as a failed step and halves it.
+`np.vectorize(math.lgamma)` stands in for SciPy's `gammaln`, which is
+fine at these sizes.
+
+### `mean_poisson_deviance`
+
+Checks shapes and signs, then computes `y·log(y/μ)` only where `y > 0`
+(zero elsewhere), so `y = 0` never produces `0·log 0`.
+
+### `PoissonRegression`
+
+- `_targets` returns `y` as a float copy after rejecting non-1-D,
+  non-finite or negative values. All-zero targets pass `_targets` and are
+  rejected by `link(0)` when `fit` builds the default start.
+- `predict` is `predict_mean`.
+- `score` validates `y`, then returns `1 − D(y, λ̂)/D(y, ȳ)`.
+
+### What the tests show
+
+- **scikit-learn agreement.** Newton matches `PoissonRegressor` to about
+  `2e-16` for every `alpha`, with and without an intercept, and `score`
+  matches too. GD with line search needs 79, 78 and 19 iterations.
+- **Unbounded curvature.** Shifting the intercept by `c` multiplies the
+  Hessian by exactly `eᶜ`.
+- **The start matters for GD.** With mean count above 20, GD from
+  `log ȳ` needs fewer iterations than GD from all zeros.
+- **Newton from all zeros** with `alpha = 1` is the case that exposed the
+  float64 stopping limit described in `design/glm/base.md`
+  ("`converged_` for Newton").
 
 ### Changes from the design
 
-*Added after implementation.*
+- None in the interface. The "Newton converges from all zeros" test
+  depends on the `converged_` rule added to `GLM.fit` (see
+  `design/glm/base.md`, Changes from the design).

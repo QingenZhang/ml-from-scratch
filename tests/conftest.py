@@ -68,3 +68,60 @@ def sk_logistic():
         return LogisticRegression(C=C, **kwargs)
 
     return make
+
+
+# -------------------------------------------- classification data (module 2)
+
+
+def _sigmoid(z):
+    return 1.0 / (1.0 + np.exp(-z))
+
+
+@pytest.fixture
+def binary_data(rng):
+    """n=500, p=5, standard normal X, y ~ Bernoulli(sigmoid(Xw + 0.5)): classes overlap."""
+    n, p = 500, 5
+    X = rng.normal(size=(n, p))
+    w = rng.normal(size=p)
+    y = (rng.random(n) < _sigmoid(X @ w + 0.5)).astype(int)
+    return X, y
+
+
+@pytest.fixture
+def multi_data(rng):
+    """n=500, p=5, K=4 classes drawn from softmax(XW)."""
+    n, p, K = 500, 5, 4
+    X = rng.normal(size=(n, p))
+    W = rng.normal(size=(p, K))
+    Z = X @ W
+    P = np.exp(Z - Z.max(axis=1, keepdims=True))
+    P /= P.sum(axis=1, keepdims=True)
+    y = (rng.random(n)[:, None] > np.cumsum(P, axis=1)).sum(axis=1)
+    return X, y
+
+
+@pytest.fixture
+def count_data(rng):
+    """n=500, p=5, X scaled by 0.3, y ~ Poisson(exp(Xw + 1))."""
+    n, p = 500, 5
+    X = 0.3 * rng.normal(size=(n, p))
+    w = rng.normal(size=p)
+    y = rng.poisson(np.exp(X @ w + 1.0)).astype(float)
+    return X, y
+
+
+def numerical_jacobian(f, x, eps=1e-6):
+    """Central-difference Jacobian of a vector function; column j is df/dx_j."""
+    x = np.asarray(x, dtype=float)
+    cols = []
+    for j in range(x.size):
+        e = np.zeros_like(x)
+        e[j] = eps
+        cols.append((np.asarray(f(x + e)) - np.asarray(f(x - e))) / (2 * eps))
+    return np.stack(cols, axis=-1)
+
+
+@pytest.fixture
+def jacobian():
+    """The ``numerical_jacobian`` helper, as a fixture so test files need no import."""
+    return numerical_jacobian

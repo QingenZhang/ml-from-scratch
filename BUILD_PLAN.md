@@ -17,7 +17,7 @@ Last updated: 12 Dec 2026.
 |---|---|---|---|
 | 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
 | 1 | Linear regression (`linear`) | 1 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
-| 2 | GLMs (`glm`) | 2 | In progress: design docs and test plan written; derivation next |
+| 2 | GLMs (`glm`) | 2 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 3 | Generative classifiers (`generative`) | 3 | Not started |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
 | 5 | Neural network (`nn`) | 6 | Not started |
@@ -200,11 +200,14 @@ before cutting a later module.
   [`softmax`](design/glm/softmax.md), [`poisson`](design/glm/poisson.md)
   (optional), and the experiment
   [`glm_newton_vs_gd`](design/experiments/glm_newton_vs_gd.md)
-- [ ] Implement: `base.py`, `logistic.py`, `softmax.py`, `poisson.py` (optional)
-- [ ] Code walkthrough added to the design doc
+- [x] Implement: `base.py`, `logistic.py`, `softmax.py`, `poisson.py` (optional)
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`): GD against Newton, iterations
-  and loss evaluations against conditioning
+- [x] Experiment (figure in `experiments/`): GD against Newton, iterations
+  and loss evaluations against conditioning:
+  [`glm_newton_vs_gd.py`](experiments/glm_newton_vs_gd.py),
+  [figure](experiments/glm_newton_vs_gd.png),
+  [design](design/experiments/glm_newton_vs_gd.md)
 - [ ] Record what surprised you
 
 ### Module 3: generative classifiers (week 3)

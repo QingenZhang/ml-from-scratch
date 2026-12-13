@@ -1,6 +1,6 @@
 # `mlfs/glm/base.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs
 Derivation: `notes/glm.md` (notes 3.1 the exponential family, 3.2
 constructing GLMs, 2.4 Newton's method)
@@ -290,6 +290,8 @@ Class attributes a subclass may override:
 | `GLM._initial_theta(T, d)` | The default start: zeros, with the intercept row at `family.link(T.mean(0))` when there is an intercept |
 | `GLM._check_fitted()` | Raises `RuntimeError` if `theta_` is not set |
 | `_slope_mask(d, m, fit_intercept)` | `(d, m)` array of ones with row 0 zeroed when there is an intercept |
+| `GLM._eta(X)` | Checks fitted and `X`'s width, returns `η = AΘ` as `(n, m)` |
+| `_lookup_labels(classes, y)` | Indices of `y` in the sorted `classes`; `ValueError` on a label not seen in `fit`. Used by both classifiers' `_targets(fitting=False)` |
 
 ### Classes and data structures
 
@@ -389,8 +391,112 @@ Shared classification fixtures for the model tests go in
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `nll_objective`
+
+```python
+mask = _slope_mask(d, m, fit_intercept)          # (d, m), row 0 zero with an intercept
+
+def rows(idx):
+    return (A, T) if idx is None else (A[idx], T[idx])
+
+loss = mean(a(η) − Σₖ Tₖηₖ) + (α/2)·Σ mask·Θ²      # η = A[idx] Θ
+grad = (A[idx]ᵀ (mean(η) − T[idx]) / |idx| + α·mask·Θ).ravel()
+hess = einsum("ij,il,ikq->jklq", A, A, C).reshape(dm, dm) / |idx| + α·diag(mask)
+```
+
+Each closure first reshapes the flat `θ` back to `Θ` (`(d, m)`, row-major),
+so the rest of the code works with matrices and only the optimiser sees a
+vector. `rows` applies the `optim` minibatch contract in one place, as in
+Module 1's `squared_loss_objective`.
+
+The loss and gradient need only two family calls, `log_partition` and
+`mean`, which is the whole point of the canonical link: `M − T` is the
+notes' `h(x) − y` for every family.
+
+**The Hessian's ordering.** Entry `θ[j·m + k]` is `Θ[j, k]` (feature `j`,
+output `k`). So the Hessian entry for `(j, k)` and `(l, q)` is
+`Σᵢ A[i,j]·A[i,l]·Cᵢ[k,q] / n`, which the `einsum` computes directly. In
+Kronecker notation, for this row-major order it is `Σᵢ (aᵢaᵢᵀ) ⊗ Cᵢ`
+(feature block outside, output block inside), as in the table in Purpose.
+The `m = 2` correlated-Gaussian test family, whose `C` has
+off-diagonal entries, is what checks that the order is right. For `m = 1`
+the code takes the IRLS shortcut `(Aᵀ * w) @ A` with `w = C[:, 0, 0]`, which
+avoids the 4-index intermediate.
+
+The penalty adds `α` to the diagonal only where `mask` is 1, so the
+intercept row is never penalised.
+
+### `GLM.fit`
+
+1. `_design(X)`: `check_X`, then `add_intercept`.
+2. `_targets(y, fitting=True)`: the subclass validates and encodes `y` (and
+   learns `classes_`); `fit` then checks that `y` and `X` have the same
+   number of rows.
+3. `family = _make_family()`, `m = family.n_outputs`.
+4. `_make_optimiser(d·m)`: refuses Newton above `_max_newton_size`
+   **before** `T`, the objective or any Hessian exists. Newton gets
+   `max_iter=50`, `tol=1e-8`, `ridge=_newton_ridge`; GD gets `lr`,
+   `max_iter=10 000`, `tol=1e-6`, `line_search`.
+5. `T = family.sufficient_stat(y)`, `objective = nll_objective(...)`.
+6. The start: `theta0` (`(d, m)`, or `(d,)` for a scalar family), or
+   `_initial_theta`, which is zeros with the intercept row set to
+   `family.link(T.mean(0))`. At that point `mean(η) = mean(T)` on every row,
+   so the intercept row of the gradient, `Σᵢ (μ − Tᵢ)/n`, is exactly zero.
+7. `optimiser.minimize(objective, Θ₀.ravel())`, then store `theta_`
+   (reshaped), `n_features_in_`, `loss_history_`, `n_iter_`,
+   `converged_`, and call `_store` for `coef_` and `intercept_`.
+
+**`converged_` for Newton.** `optim.Newton` returns before `max_iter`
+without converging only when Armijo backtracking cannot find any step that
+lowers the loss: the decrease it is looking for is below float64
+round-off. Newton's direction is always a descent direction (the Hessian
+is made positive definite), and the loss is convex, so that means the fit
+is at the optimum to machine precision. `fit` reports that as converged.
+Without this, Poisson regression with `alpha = 1` started from all zeros
+ended with a Newton decrement of `1.7e-8`, just above the `1e-8`
+tolerance: the loss (about −2.2) cannot resolve a decrease of
+`decrement²/2 ≈ 1.5e-16`, so the run stopped with `converged=False`
+although the coefficients matched scikit-learn to `1e-16`. GD's flag is
+left as `optim` reports it.
+
+### Prediction
+
+`_eta(X)` checks that the model is fitted (`theta_` exists), checks `X`
+against `n_features_in_`, and returns `A Θ`, always `(n, m)`.
+`decision_function` and `predict_mean` squeeze the column when `m = 1`.
+`log_likelihood` encodes `y` with `_targets(y, fitting=False)` (so an unseen
+class label raises), then averages `log b(y) + Tᵀη − a(η)`.
+
+### `_lookup_labels(classes, y)`
+
+`np.searchsorted` on the sorted `classes_`, clipped into range, then
+compared with `y`: any mismatch is a label not seen in `fit` and raises
+`ValueError`. Both classifiers use it for prediction-time targets.
+
+### What the tests show
+
+- With the Gaussian test family the loss is exactly OLS, so Newton lands
+  on the `lstsq` solution in one step, and with `alpha > 0` the fit equals
+  scikit-learn's `Ridge(alpha·n)` with an unpenalised intercept.
+- The Hessian matches the numerical Jacobian of the gradient to `1e-6`
+  for both test families, with and without an intercept, for all rows and
+  for a minibatch.
 
 ### Changes from the design
 
-*Added after implementation.*
+- **`converged_` for Newton** (above): a Newton run that stops before
+  `max_iter` because no step can lower the loss in float64 counts as
+  converged. The design did not cover this case; the `1e-8` default was
+  chosen to avoid it but sits right at the edge for an order-1 loss.
+- **New internal helper `_lookup_labels(classes, y)`** in `base.py`: both
+  classifiers need the same "encode with the classes seen in `fit`" step,
+  and the models must not import each other, so it lives in the base.
+- **New internal helper `GLM._eta(X)`**, shared by `decision_function`,
+  `predict_mean` and `log_likelihood`.
+- `alpha < 0` and an unknown `solver` raise in `__init__` (and `alpha < 0`
+  again in `nll_objective`), rather than waiting for `fit`.
+- `theta0` may also be `(d,)` for a scalar family, as well as `(d, 1)`.
+- `fit` also raises `ValueError` when `X` and `y` have different lengths
+  (the design left this implicit).
+- The Newton cap test patches `optim.Newton.minimize` to prove the refusal
+  happens before any optimisation, rather than lowering the cap alone.
