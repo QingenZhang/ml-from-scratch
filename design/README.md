@@ -50,6 +50,8 @@ the other, for the understanding gate's trace step. The common ones:
 | `coef_`, `intercept_` | `θ₁..θ_d`, `θ₀` | Docs for closed-form models write β for the slope |
 | `lr` | `α` (learning rate) | With averaged losses, the notes' batch `α` is `lr / n` |
 | `alpha` (penalty) | `λ` (9.1) | Never the notes' `α` |
+| `alpha` (naive Bayes) | the `1` of Laplace smoothing (4.2.1) | A pseudo-count, not a penalty; `alpha = 1` is Laplace |
+| `priors_` | `p(y)`; `φ` for two classes (4.1, 4.2) | Class priors of the generative classifiers |
 
 **Losses are averages, except where scikit-learn says otherwise.** Every
 `optim` objective is an average over samples. Penalty strengths follow
@@ -64,6 +66,18 @@ differs between models:
 | `glm.PoissonRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; equal to scikit-learn's `PoissonRegressor` `alpha` |
 | `glm.GaussianRegression` | `(1/2n)‖y − Xθ‖² + (α/2)‖θ‖²` (average, up to a constant) | same; `linear.Ridge` and scikit-learn's `Ridge` take `α·n` |
 
+The generative classifiers (Module 3) have no loss to penalise; their
+knobs act on the fitted estimates and follow scikit-learn exactly:
+
+| Model | Knob | Effect |
+|---|---|---|
+| `generative.LDA` | `shrinkage = s` | `Σ ← (1 − s)Σ + s·(tr Σ / p)·I` (`LinearDiscriminantAnalysis(solver="lsqr")`) |
+| `generative.QDA` | `reg_param = r` | `Σₖ ← (1 − r)Σₖ + r·I` (`QuadraticDiscriminantAnalysis`) |
+| `generative.BernoulliNB`, `generative.MultinomialNB` | `alpha` | Pseudo-count added to every feature value's count (no clipping at `1e-10`, unlike scikit-learn) |
+
+Covariances are the notes' maximum-likelihood estimates (divided by `n`
+or `nₖ`), not the unbiased ones.
+
 Later modules add their rows here rather than starting a second table.
 
 ### Test file names
@@ -73,8 +87,8 @@ Each implementation file `mlfs/<package>/<file>.py` is tested in
 the same name, and the short form reads best. The rules, in order:
 
 1. **File name used in more than one package** (today: `base.py` in
-   `linear` and `glm`): `tests/test_<package>_<file>.py`, for every
-   package, e.g. `test_linear_base.py`, `test_glm_base.py`. When a new
+   `linear`, `glm` and `generative`): `tests/test_<package>_<file>.py`, for every
+   package, e.g. `test_linear_base.py`, `test_glm_base.py`, `test_generative_base.py`. When a new
    file reuses an existing name, rename the existing test file to the
    prefixed form in the same pull request.
 2. **Experiment script** `experiments/<script>.py`:
@@ -115,3 +129,7 @@ in 1.14).
 | `mlfs/glm/poisson.py` (optional) | [glm/poisson.md](glm/poisson.md) | Done |
 | `mlfs/glm/gaussian.py` | [glm/gaussian.md](glm/gaussian.md) | Done |
 | `experiments/glm_newton_vs_gd.py` | [experiments/glm_newton_vs_gd.md](experiments/glm_newton_vs_gd.md) | Done |
+| `mlfs/generative/base.py` | [generative/base.md](generative/base.md) | Pending |
+| `mlfs/generative/gda.py` | [generative/gda.md](generative/gda.md) | Pending |
+| `mlfs/generative/naive_bayes.py` | [generative/naive_bayes.md](generative/naive_bayes.md) | Pending |
+| `experiments/generative_learning_curve.py` | [experiments/generative_learning_curve.md](experiments/generative_learning_curve.md) | Pending |
