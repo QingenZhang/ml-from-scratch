@@ -1,6 +1,6 @@
 # `mlfs/generative/naive_bayes.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 3, generative classifiers
 Derivation: `notes/generative.md` (notes 4.2 naive Bayes, 4.2.1 Laplace
 smoothing, 4.2.2 event models for text classification)
@@ -226,4 +226,75 @@ vocabulary of 30, `K = 3`), added to `tests/conftest.py`.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### Helpers
+
+- `_log_prob(num, den)`: `log num − log den` under
+  `errstate(divide="ignore")`, so a zero count with `alpha = 0` gives
+  `−inf` quietly.
+- `_count_log_likelihood(C, log_P)`: the core of both models,
+  `Σⱼ C[i, j] log P[k, j]`.
+  ```python
+  impossible = ~isfinite(log_P)                     # φ = 0
+  out = C @ where(impossible, 0, log_P).T           # 0·log 0 treated as 0
+  hits = (C > 0) @ impossible.T                     # positive count on a φ = 0 outcome
+  out[hits > 0] = −inf
+  ```
+  A plain `C @ log_Pᵀ` would compute `0 · (−inf) = NaN` for an
+  impossible word that is absent, poisoning the whole row; this keeps the
+  convention that an absent impossible word costs nothing and a present
+  one makes the class impossible. When every `φ > 0` (any `alpha > 0`)
+  it is a single matrix product.
+
+### `BernoulliNB`
+
+`_check_features` thresholds (`X > binarize`) or checks 0/1.
+`_fit_conditional` counts ones per class with `np.add.at`, then
+
+```python
+num = ones + α;  den = class_count + 2α         # notes 4.2.1 with α = 1
+φ = num / den;   log φ = _log_prob(num, den);   log(1 − φ) = _log_prob(den − num, den)
+```
+
+`log(1 − φ)` is computed from the counts as `log((den − num)/den)`, not
+as `log1p(−φ)`, so it is exact when `φ` is near 1 and `−inf` exactly
+when `φ = 1`. The likelihood is two `_count_log_likelihood` calls, one
+for the ones (`X`, `log φ`) and one for the zeros (`1 − X`, `log(1 − φ)`).
+
+### `MultinomialNB`
+
+`_check_features` rejects negative counts. `_fit_conditional` sums the
+counts per class (`np.add.at`), adds `α`, and normalises by the row sum,
+which is `α|V| + Σᵢ 1{y⁽ⁱ⁾ = k}dᵢ`: the notes' denominator, without
+needing the document lengths separately. A row sum of 0 (`alpha = 0`
+and a class with only empty documents) raises. The likelihood is one
+`_count_log_likelihood(X, log φ)`.
+
+### `bag_of_words`
+
+A loop over documents (they differ in length), each a `np.bincount` of
+its word indices after checking they are integers in range. An empty
+document is a row of zeros.
+
+### What the tests show
+
+- Both models match scikit-learn's `feature_log_prob_`,
+  `class_log_prior_`, joint log-likelihood and probabilities to about
+  `1e-14`, for `alpha` 1 and 0.5, and with `binarize = 0.5`.
+- **Laplace is fake data**: `alpha = 1` equals `alpha = 0` fitted with one
+  all-ones and one all-zeros row per class (Bernoulli), or one document
+  with every word once (multinomial), to `1e-14`.
+- The notes' NeurIPS example: with `alpha = 0` an unseen word gives
+  `−inf` for every class and NaN probabilities; with `alpha = 1` they are
+  finite.
+- The `bag_of_words` count matrix gives the same `φ` as the notes' double
+  sum written with Python loops over the sequences.
+
+### Changes from the design
+
+- The `word_counts` fixture draws each class's word distribution from a
+  Dirichlet(5) rather than Dirichlet(1): with Dirichlet(1) some words were
+  so rare that they never occurred, so the `alpha = 0` MLE had `φ = 0`
+  and the stationarity test could not run.
+- An extra test checks the `0 · log 0 = 0` convention directly (an
+  impossible word absent from the test document is harmless).
+- Otherwise as designed.

@@ -129,7 +129,7 @@ in 1.14).
 | `mlfs/glm/poisson.py` (optional) | [glm/poisson.md](glm/poisson.md) | Done |
 | `mlfs/glm/gaussian.py` | [glm/gaussian.md](glm/gaussian.md) | Done |
 | `experiments/glm_newton_vs_gd.py` | [experiments/glm_newton_vs_gd.md](experiments/glm_newton_vs_gd.md) | Done |
-| `mlfs/generative/base.py` | [generative/base.md](generative/base.md) | Pending |
-| `mlfs/generative/gda.py` | [generative/gda.md](generative/gda.md) | Pending |
-| `mlfs/generative/naive_bayes.py` | [generative/naive_bayes.md](generative/naive_bayes.md) | Pending |
-| `experiments/generative_learning_curve.py` | [experiments/generative_learning_curve.md](experiments/generative_learning_curve.md) | Pending |
+| `mlfs/generative/base.py` | [generative/base.md](generative/base.md) | Done |
+| `mlfs/generative/gda.py` | [generative/gda.md](generative/gda.md) | Done |
+| `mlfs/generative/naive_bayes.py` | [generative/naive_bayes.md](generative/naive_bayes.md) | Done |
+| `experiments/generative_learning_curve.py` | [experiments/generative_learning_curve.md](experiments/generative_learning_curve.md) | Done |

@@ -1,6 +1,6 @@
 # `mlfs/generative/base.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 3, generative classifiers
 Derivation: `notes/generative.md` (notes 4 intro: Bayes rule and the
 `arg max_y p(x|y)p(y)` rule)
@@ -202,4 +202,53 @@ test whose `p(x | y = k)` is a unit-variance Gaussian at a fitted mean
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `fit`
+
+```python
+X = self._check_features(check_X(X))
+classes, idx = encode_labels(y)          # + length and K >= 2 checks
+counts = np.bincount(idx, minlength=K)
+priors = self._resolve_priors(counts)    # counts / n, or the user's, validated
+self.classes_, self.class_count_, self.priors_, self.n_features_in_ = ...
+self._fit_conditional(X, idx)
+```
+
+Everything is validated before any attribute is set, so a failed `fit`
+leaves a fresh model unfitted. `_resolve_priors` accepts user priors
+only if they have length `K`, are positive and finite, and sum to 1
+within `1e-8`.
+
+### Prediction
+
+Every prediction method goes through `_prepare(X)`: `_check_fitted`,
+`check_X(X, n_features=n_features_in_)`, then the subclass's
+`_check_features`. From there:
+
+```python
+predict_joint_log_proba(X) = _conditional_log_likelihood(X) + log(priors_)
+predict_log_proba(X)       = log_softmax(joint, axis=1)   # errstate(invalid="ignore")
+predict_proba(X)           = exp(predict_log_proba(X))
+predict(X)                 = classes_[argmax(joint, axis=1)]
+```
+
+`log_softmax` subtracts `logsumexp` over classes, which is the log of
+Bayes' denominator `p(x)`; `logsumexp` shifts by the row maximum, so the
+largest term is `exp(0)` and nothing underflows. On a row that is all
+`−inf`, `logsumexp` is `−inf` and `−inf − (−inf)` is NaN; the `errstate`
+silences the warning, because that NaN is the intended answer (the notes'
+`0/0`). `predict` skips the normalisation altogether, as the notes'
+`arg max` does, and computes the joint log-likelihood before touching
+`classes_`, so an unfitted model raises `RuntimeError` rather than
+`AttributeError`.
+
+`score` and `log_likelihood` encode `y` with `core.validation.lookup_labels`
+so an unseen label raises; `log_likelihood` picks each row's own-class
+entry of the joint log-likelihood with fancy indexing and averages.
+
+### Changes from the design
+
+- `predict` evaluates the joint log-likelihood first (see above); the
+  first version indexed `classes_` first and raised `AttributeError` on
+  an unfitted model, which the behaviour test caught.
+- `GenerativeClassifier` is also exported from `mlfs.generative`.
+- Otherwise as designed.

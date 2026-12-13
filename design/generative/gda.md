@@ -1,6 +1,6 @@
 # `mlfs/generative/gda.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 3, generative classifiers
 Derivation: `notes/generative.md` (notes 4.1: 4.1.1 the multivariate
 normal, 4.1.2 the GDA model and its MLE, 4.1.3 GDA and logistic
@@ -146,7 +146,7 @@ covariance parameters and so needs more data per class.
 | Helper | What it does |
 |---|---|
 | `_gaussian_log_density(X, mean, chol)` | `log N(xᵢ; μ, LLᵀ)` for every row of `X`, `(n,)`, from one triangular solve and the diagonal of `L` |
-| `_factor(S, what)` | `core.numerics.cholesky(S)`, turning `LinAlgError` into a `ValueError` that names `what` (the knob to turn and, for QDA, the class) |
+| `_factor(S, what, hint)` | `core.numerics.cholesky(S)`, turning `LinAlgError`, or a pivot with `Lⱼⱼ² ≤ 1e-12·max Sⱼⱼ`, into a `ValueError` that names `what` (the covariance and, for QDA, the class) and `hint` (the knob to turn) |
 | `_class_means(X, idx, K)` | `(K, p)` class means, computed with one `np.add.at` (no loop over examples) and divided by the class counts |
 | `LDA._fit_conditional(X, idx)` | Class means, pooled covariance `(X − M[idx])ᵀ(X − M[idx]) / n`, shrinkage, Cholesky, then `coef_ = (Σ⁻¹Mᵀ)ᵀ` (one `cho_solve` with `K` right-hand sides) and `intercept_ = −½ Σⱼ coef_ ⊙ M + log π` |
 | `LDA._conditional_log_likelihood(X)` | `X coef_ᵀ − ½ Σⱼ coef_ ⊙ M` plus the shared `−½‖L⁻¹x‖² − log|L| − (p/2)log 2π` per row |
@@ -242,4 +242,82 @@ It does not import `naive_bayes.py` or any other model package.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### Helpers
+
+- `_class_means(X, idx, K)`: `np.add.at(sums, idx, X)` adds each row into
+  its class's slot (unbuffered, so repeated indices accumulate), then
+  divides by `np.bincount`. This is the notes' `μₖ`.
+- `_gaussian_log_density(X, mean, chol)`:
+  ```python
+  Z = solve_triangular(L, (X − μ).T)        # (p, n): L⁻¹(x − μ), all rows at once
+  −½ Σ Z² − Σ log diag(L) − (p/2) log 2π
+  ```
+  `‖L⁻¹(x − μ)‖² = (x − μ)ᵀΣ⁻¹(x − μ)` because `Σ⁻¹ = L⁻ᵀL⁻¹`, and
+  `½ log|Σ| = Σⱼ log Lⱼⱼ`. The triangular solve loops over the `p` rows of
+  `L`, vectorised over all `n` examples.
+- `_factor(S, what, hint)`: `core.numerics.cholesky`, plus a pivot check.
+  `np.linalg.cholesky` does **not** fail on an exactly singular
+  covariance when round-off leaves a tiny positive pivot: with a
+  duplicated feature, QDA's factor had a last pivot of `1.5e-8`
+  (`√eps`), and the model would have silently used a nearly infinite
+  `Σ⁻¹`. So `min Lⱼⱼ² ≤ 1e-12 · max Sⱼⱼ` also counts as singular, and
+  both cases raise `ValueError` naming the covariance and the knob.
+
+### `LDA`
+
+```python
+M = _class_means(X, idx, K)
+R = X − M[idx]                    # x⁽ⁱ⁾ − μ_{y⁽ⁱ⁾}
+S = RᵀR / n                       # the notes' Σ
+S = (1 − s)S + s(tr S / p)I       # only with shrinkage
+L = _factor(S, ...)
+coef_      = cho_solve(L, Mᵀ).T   # row k: Σ⁻¹μₖ, K right-hand sides in one solve
+intercept_ = −½ Σⱼ coef_ ⊙ M + log π
+```
+
+`Σⱼ coef_ ⊙ M` row by row is `μₖᵀΣ⁻¹μₖ`. `_conditional_log_likelihood`
+splits `log N(x; μₖ, Σ)` into the class-specific part
+`xᵀΣ⁻¹μₖ − ½μₖᵀΣ⁻¹μₖ` (a matrix product with `coef_`) and the part shared
+by every class, `log N(x; 0, Σ)`, from `_gaussian_log_density` once.
+`decision_function` returns `X coef_ᵀ + intercept_`, or for `K = 2` the
+difference of its two columns: the shared part cancels there, which is
+why the log-odds are linear (notes 4.1.3).
+
+### `QDA`
+
+The same means, then a loop over the `K` classes (not over examples):
+`Rₖ = X[idx == k] − μₖ`, `Σₖ = RₖᵀRₖ / nₖ`, `reg_param`, and one Cholesky
+factor per class. `_conditional_log_likelihood` stacks
+`_gaussian_log_density` per class; nothing cancels between classes, so
+the `−½xᵀΣₖ⁻¹x` terms make the boundary quadratic. `decision_function`
+is the joint log-likelihood (or its two-class difference).
+
+### What the tests show
+
+- `LDA` matches `LinearDiscriminantAnalysis(solver="lsqr")` on every
+  attribute and `predict_proba` to about `1e-12`, with and without
+  shrinkage, for 2 and 3 classes; `QDA` matches
+  `QuadraticDiscriminantAnalysis` (1.10, which uses the MLE) to about
+  `1e-12` in probabilities, with and without `reg_param`.
+- **Stationarity.** The numerical gradient of `ℓ/n` (computed with scipy,
+  not this file) at the fitted means, covariance entries and prior logits
+  is below `1e-9` (about `9e-10` for QDA). Replacing LDA's `Σ` with the unbiased `n/(n − K)·Σ`
+  raises it to `4e-3`, so the check does tell the two estimators apart.
+- The `K = 2` log-odds are affine to `1e-10`, `coef_[1] − coef_[0]` is
+  `Σ⁻¹(μ₁ − μ₀)`, and on 20 000 Gaussian draws LDA's implied `θ` agrees
+  with `glm.LogisticRegression`'s to within `0.1`.
+- QDA on data whose class covariances are exactly equal gives LDA's
+  probabilities to `1e-8`.
+
+### Changes from the design
+
+- **Pivot check in `_factor`** (above): the design assumed a failed
+  Cholesky factorisation would catch singular covariances; it does not
+  always. `_factor` gained a `hint` argument so the message reads "…
+  is not positive definite (too few examples or collinear features); try
+  shrinkage > 0".
+- scikit-learn 1.10's QDA uses the MLE covariance, so the planned probe
+  fixture (`sk_qda_is_mle` in `tests/conftest.py`) finds no difference
+  today; it stays to skip the comparison on older versions.
+- The maximum check (`test_lda_mle_is_a_maximum`: random perturbations of
+  `μ` and `Σ` lower `ℓ/n`) was added next to the stationarity check.
