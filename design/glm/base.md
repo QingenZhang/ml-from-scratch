@@ -417,9 +417,8 @@ notes' `h(x) − y` for every family.
 output `k`). So the Hessian entry for `(j, k)` and `(l, q)` is
 `Σᵢ A[i,j]·A[i,l]·Cᵢ[k,q] / n`, which the `einsum` computes directly. In
 Kronecker notation, for this row-major order it is `Σᵢ (aᵢaᵢᵀ) ⊗ Cᵢ`
-(feature block outside, output block inside); the table in Purpose writes
-the factors the other way round, which is the same matrix in column-major
-order. The `m = 2` correlated-Gaussian test family, whose `C` has
+(feature block outside, output block inside), as in the table in Purpose.
+The `m = 2` correlated-Gaussian test family, whose `C` has
 off-diagonal entries, is what checks that the order is right. For `m = 1`
 the code takes the IRLS shortcut `(Aᵀ * w) @ A` with `w = C[:, 0, 0]`, which
 avoids the 4-index intermediate.
