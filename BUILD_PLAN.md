@@ -197,7 +197,8 @@ before cutting a later module.
   naming rule in [`design/README.md`](design/README.md#test-file-names))
 - [x] Design doc (`design/`): purpose and structures.
   Design: [`base`](design/glm/base.md), [`logistic`](design/glm/logistic.md),
-  [`softmax`](design/glm/softmax.md), [`poisson`](design/glm/poisson.md)
+  [`softmax`](design/glm/softmax.md), [`poisson`](design/glm/poisson.md),
+  [`gaussian`](design/glm/gaussian.md) (OLS as a GLM, matched against `linear` OLS)
   (optional), and the experiment
   [`glm_newton_vs_gd`](design/experiments/glm_newton_vs_gd.md)
 - [x] Implement: `base.py`, `logistic.py`, `softmax.py`, `poisson.py` (optional)
