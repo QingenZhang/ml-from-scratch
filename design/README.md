@@ -62,6 +62,7 @@ differs between models:
 | `linear.Lasso` | `(1/2n)‖y − Xβ‖² + α‖β‖₁` (average) | same |
 | `glm.LogisticRegression`, `glm.SoftmaxRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; scikit-learn's is `n` times larger (`α_sk = α·n`, `C = 1/(α·n)`) |
 | `glm.PoissonRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; equal to scikit-learn's `PoissonRegressor` `alpha` |
+| `glm.GaussianRegression` | `(1/2n)‖y − Xθ‖² + (α/2)‖θ‖²` (average) | same; `linear.Ridge` and scikit-learn's `Ridge` take `α·n` |
 
 Later modules add their rows here rather than starting a second table.
 
@@ -112,4 +113,5 @@ in 1.14).
 | `mlfs/glm/logistic.py` | [glm/logistic.md](glm/logistic.md) | Done |
 | `mlfs/glm/softmax.py` | [glm/softmax.md](glm/softmax.md) | Done |
 | `mlfs/glm/poisson.py` (optional) | [glm/poisson.md](glm/poisson.md) | Done |
+| `mlfs/glm/gaussian.py` | [glm/gaussian.md](glm/gaussian.md) | Not yet |
 | `experiments/glm_newton_vs_gd.py` | [experiments/glm_newton_vs_gd.md](experiments/glm_newton_vs_gd.md) | Done |
