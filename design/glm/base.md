@@ -291,7 +291,6 @@ Class attributes a subclass may override:
 | `GLM._check_fitted()` | Raises `RuntimeError` if `theta_` is not set |
 | `_slope_mask(d, m, fit_intercept)` | `(d, m)` array of ones with row 0 zeroed when there is an intercept |
 | `GLM._eta(X)` | Checks fitted and `X`'s width, returns `η = AΘ` as `(n, m)` |
-| `_lookup_labels(classes, y)` | Indices of `y` in the sorted `classes`; `ValueError` on a label not seen in `fit`. Used by both classifiers' `_targets(fitting=False)` |
 
 ### Classes and data structures
 
@@ -326,7 +325,7 @@ Fitted attributes of every `GLM`:
 
 ### Dependencies
 
-NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`); `mlfs.core.validation` (`check_X`, `add_intercept`, `encode_labels`).
+NumPy; `mlfs.core.optim` (`Objective`, `Newton`, `GradientDescent`); `mlfs.core.validation` (`check_X`, `add_intercept`, `encode_labels`); the classifiers use `lookup_labels` from there too.
 It imports nothing from `mlfs.linear`. Families use `mlfs.core.numerics` in their own
 files. Used by `logistic.py`, `softmax.py`, `poisson.py`; the three models
 import only this file and `core`, never each other.
@@ -467,11 +466,12 @@ against `n_features_in_`, and returns `A Θ`, always `(n, m)`.
 `log_likelihood` encodes `y` with `_targets(y, fitting=False)` (so an unseen
 class label raises), then averages `log b(y) + Tᵀη − a(η)`.
 
-### `_lookup_labels(classes, y)`
+### Label lookup at prediction time
 
-`np.searchsorted` on the sorted `classes_`, clipped into range, then
-compared with `y`: any mismatch is a label not seen in `fit` and raises
-`ValueError`. Both classifiers use it for prediction-time targets.
+Both classifiers' `_targets(fitting=False)` use
+`core.validation.lookup_labels` (`np.searchsorted` on the sorted
+`classes_`, then a check that every label was seen in `fit`). It was a
+private helper `_lookup_labels` here until Module 3, which needs it too.
 
 ### What the tests show
 
@@ -490,7 +490,9 @@ compared with `y`: any mismatch is a label not seen in `fit` and raises
   chosen to avoid it but sits right at the edge for an order-1 loss.
 - **New internal helper `_lookup_labels(classes, y)`** in `base.py`: both
   classifiers need the same "encode with the classes seen in `fit`" step,
-  and the models must not import each other, so it lives in the base.
+  and the models must not import each other, so it lived in the base.
+  Module 3 moved it to `core.validation.lookup_labels`, so the generative
+  classifiers can share it without importing `glm`.
 - **New internal helper `GLM._eta(X)`**, shared by `decision_function`,
   `predict_mean` and `log_likelihood`.
 - `alpha < 0` and an unknown `solver` raise in `__init__` (and `alpha < 0`

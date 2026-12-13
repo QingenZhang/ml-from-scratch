@@ -180,7 +180,7 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 
 ### Dependencies
 
-NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`);
+NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`, `lookup_labels`);
 `mlfs.core.numerics` (`logsumexp`, `softmax`, `log_softmax`);
 `mlfs.core.metrics` (`accuracy_score`). It does not import `logistic.py`.
 

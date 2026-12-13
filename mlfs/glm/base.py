@@ -137,19 +137,6 @@ def nll_objective(family: ExponentialFamily, A, T, alpha: float = 0.0,
     return Objective(loss=loss, grad=grad, hess=hess, n_samples=n)
 
 
-def _lookup_labels(classes: Array, y) -> Array:
-    """Indices of ``y`` in the sorted ``classes``; ``ValueError`` on an unseen label."""
-    y = np.asarray(y)
-    if y.ndim != 1:
-        raise ValueError(f"y must be 1-d, got shape {y.shape}")
-    idx = np.searchsorted(classes, y)
-    idx = np.clip(idx, 0, len(classes) - 1)
-    unseen = classes[idx] != y
-    if np.any(unseen):
-        raise ValueError(f"y contains labels not seen in fit: {np.unique(y[unseen])}")
-    return idx.astype(int)
-
-
 # ------------------------------------------------------------- the model
 
 

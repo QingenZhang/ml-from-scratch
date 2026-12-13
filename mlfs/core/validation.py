@@ -67,3 +67,20 @@ def encode_labels(y) -> tuple[Array, Array]:
         raise ValueError("y is empty")
     classes, idx = np.unique(y, return_inverse=True)
     return classes, idx.astype(int)
+
+
+def lookup_labels(classes, y) -> Array:
+    """Indices of ``y`` in the sorted ``classes`` from ``encode_labels``.
+
+    Raises ``ValueError`` if ``y`` is not 1-d or holds a label not in ``classes``.
+    """
+    classes = np.asarray(classes)
+    y = np.asarray(y)
+    if y.ndim != 1:
+        raise ValueError(f"y must be 1-d, got shape {y.shape}")
+    idx = np.searchsorted(classes, y)
+    idx = np.clip(idx, 0, len(classes) - 1)
+    unseen = classes[idx] != y
+    if np.any(unseen):
+        raise ValueError(f"y contains labels not seen in fit: {np.unique(y[unseen])}")
+    return idx.astype(int)

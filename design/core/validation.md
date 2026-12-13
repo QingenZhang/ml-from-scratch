@@ -48,6 +48,7 @@ def check_X(X, n_features=None) -> np.ndarray
 def check_Xy(X, y) -> tuple[np.ndarray, np.ndarray]
 def add_intercept(X, fit_intercept=True) -> np.ndarray
 def encode_labels(y) -> tuple[np.ndarray, np.ndarray]     # classes (K,), idx (n,)
+def lookup_labels(classes, y) -> np.ndarray                # idx (n,)
 ```
 
 ### Class and function reference
@@ -105,6 +106,20 @@ import another.
   are allowed is the caller's decision (logistic regression needs exactly
   two, softmax at least two).
 
+#### `lookup_labels(classes, y)`
+
+The prediction-time partner of `encode_labels`: maps labels to indices
+into the `classes` a model learned in `fit`, so `score` and
+`log_likelihood` can encode `y` the same way. Added with Module 3 (it was
+`glm.base._lookup_labels`; the generative classifiers need it too, and
+model packages must not import each other).
+
+- **Arguments:** `classes`, the sorted `(K,)` labels from
+  `encode_labels`; `y`, array-like `(n,)`.
+- **Returns:** `(n,)` int indices with `classes[idx] == y`.
+- **Raises:** `ValueError` if `y` is not 1-D, or contains a label not in
+  `classes` (the message lists the unseen labels).
+
 #### Internal helpers
 
 | Helper | What it does |
@@ -142,6 +157,9 @@ by `mlfs.glm` from Module 2, and by every later model package.
   intercept returns an equal copy that is not the input.
 - `encode_labels` round-trips int and string labels in sorted order
   (`classes[idx] == y`), works on bools, and raises on a 2-D or empty `y`.
+- `lookup_labels` inverts `encode_labels` on the training labels and on a
+  subset of them, and raises on an unseen label (smaller, larger and
+  in-between than every class) and on a 2-D `y`.
 
 `tests/test_linear_base.py` adds one integration check: a Module 1 model
 given NaN or empty input raises `ValueError` from the shared check, both

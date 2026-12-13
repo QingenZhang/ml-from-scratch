@@ -55,7 +55,8 @@ The derivations follow the CS229 lecture notes by Tengyu Ma and Andrew Ng:
   `make_kernel("rbf", gamma=...)` for models that take a kernel by name.
 - **`mlfs.core.validation`**: `check_X` and `check_Xy` (2-d, non-empty, finite
   float copies), `add_intercept` (the notes' `x_0 = 1` column) and
-  `encode_labels` (class labels to indices `0..K-1`), shared by every model
+  `encode_labels` (class labels to indices `0..K-1`) with its prediction-time
+  partner `lookup_labels`, shared by every model
   so no model package imports another.
 
 Each file's design and code walkthrough is in [`design/core/`](design/core/).
@@ -70,7 +71,7 @@ The full plan, schedule and per-module checklist live in
 | 0 | Shared utilities (`core`) | done | | |
 | 1 | Linear regression (`linear`) | code and figure done; gate pending | [double descent](experiments/linear_double_descent.png) | |
 | 2 | GLMs (`glm`) | code and figure done; gate pending | [GD vs Newton](experiments/glm_newton_vs_gd.png) | |
-| 3 | Generative classifiers (`generative`) | not started | | |
+| 3 | Generative classifiers (`generative`) | code and figure done; gate pending | [GDA vs logistic](experiments/generative_learning_curve.png) | |
 | 4 | Kernels and SVM (`svm`) | not started | | |
 | 5 | Neural network (`nn`) | not started | | |
 | 6 | Decision trees (`tree`) | not started | | |

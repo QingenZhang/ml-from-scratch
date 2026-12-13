@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from mlfs.core.validation import add_intercept, check_X, check_Xy, encode_labels
+from mlfs.core.validation import add_intercept, check_X, check_Xy, encode_labels, lookup_labels
 
 
 def test_check_X_copies_and_validates(rng):
@@ -63,3 +63,22 @@ def test_encode_labels_rejects_bad_shapes():
         encode_labels([[0, 1], [1, 0]])
     with pytest.raises(ValueError, match="empty"):
         encode_labels([])
+
+
+@pytest.mark.parametrize("y", [[3, 1, 2, 1, 3], ["b", "a", "c", "a"]])
+def test_lookup_labels_inverts_encode_labels(y):
+    classes, idx = encode_labels(y)
+    np.testing.assert_array_equal(lookup_labels(classes, y), idx)
+    np.testing.assert_array_equal(lookup_labels(classes, list(y)[:2]), idx[:2])
+
+
+@pytest.mark.parametrize("unseen", [0, 5, 10, 25])
+def test_lookup_labels_rejects_unseen(unseen):
+    classes = np.array([1, 5, 20]) if unseen != 5 else np.array([1, 20])
+    with pytest.raises(ValueError, match="not seen"):
+        lookup_labels(classes, [1, unseen])
+
+
+def test_lookup_labels_rejects_2d():
+    with pytest.raises(ValueError, match="1-d"):
+        lookup_labels(np.array([0, 1]), [[0, 1]])

@@ -11,14 +11,14 @@ file is the version to keep up to date.
 
 ## Status
 
-Last updated: 12 Dec 2026.
+Last updated: 13 Dec 2026.
 
 | # | Module | Weeks | Status |
 |---|---|---|---|
 | 0 | Shared utilities (`core`) | 1 | Done: `gradcheck`, `optim`, `numerics`, `metrics`, `splits`, `kernels` |
 | 1 | Linear regression (`linear`) | 1 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 2 | GLMs (`glm`) | 2 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
-| 3 | Generative classifiers (`generative`) | 3 | Not started |
+| 3 | Generative classifiers (`generative`) | 3 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
 | 5 | Neural network (`nn`) | 6 | Not started |
 | 6 | Decision trees (`tree`) | 7 | Not started |
@@ -214,13 +214,22 @@ before cutting a later module.
 ### Module 3: generative classifiers (week 3)
 
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
-- [ ] Implement: `gda.py` (LDA, QDA), `naive_bayes.py` (Bernoulli and
-  multinomial event models)
-- [ ] Code walkthrough added to the design doc
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_gda.py`, `tests/test_naive_bayes.py` and
+  `tests/test_generative_base.py`
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`base`](design/generative/base.md), [`gda`](design/generative/gda.md),
+  [`naive_bayes`](design/generative/naive_bayes.md), and the experiment
+  [`generative_learning_curve`](design/experiments/generative_learning_curve.md)
+- [x] Implement: `gda.py` (LDA, QDA), `naive_bayes.py` (Bernoulli and
+  multinomial event models), plus `base.py` (Bayes' rule in log space)
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`)
+- [x] Experiment (figure in `experiments/`): learning curves of GDA against
+  logistic regression on Gaussian, Poisson and exponential features:
+  [`generative_learning_curve.py`](experiments/generative_learning_curve.py),
+  [figure](experiments/generative_learning_curve.png),
+  [design](design/experiments/generative_learning_curve.md)
 - [ ] Record what surprised you
 
 ### Module 4: kernels and SVM (weeks 4-5)
