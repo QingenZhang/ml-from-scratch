@@ -29,7 +29,7 @@ everything else follows from the family's log-partition function `a`:
 |---|---|
 | Loss | `J(Θ) = mean_i [a(ηᵢ) − T(yᵢ)ᵀηᵢ] + (α/2)‖Θ_slopes‖²` |
 | Gradient | `X̃ᵀ(M − T)/n + αΘ_slopes`, with `M = ∇a(η)` row by row |
-| Hessian | `Σᵢ ∇²a(ηᵢ) ⊗ x̃ᵢx̃ᵢᵀ / n + α·I_slopes` |
+| Hessian | `Σᵢ (x̃ᵢx̃ᵢᵀ) ⊗ ∇²a(ηᵢ) / n + α·I_slopes` |
 
 **Relation to the notes' notation.** The notes *maximise* the summed
 log-likelihood `ℓ(θ) = Σᵢ log p(yᵢ | xᵢ; θ)` by gradient ascent,
@@ -179,8 +179,10 @@ Hessian with a numerical one, on exactly the function the models minimise.
     with `η = A[idx]Θ`;
   - `grad(θ, idx)`: `(A[idx]ᵀ(M − T[idx])/|idx| + αΘ_slopes).ravel()`;
   - `hess(θ, idx)`: the `(d·m, d·m)` matrix
-    `Σᵢ covariance(ηᵢ) ⊗ aᵢaᵢᵀ / |idx| + α·diag(slope mask)`, in the
-    row-major order of `θ`. For `m = 1` it is `A[idx]ᵀ W A[idx] / |idx|`
+    `Σᵢ (aᵢaᵢᵀ) ⊗ covariance(ηᵢ) / |idx| + α·diag(slope mask)`, in the
+    row-major order of `θ`. Each feature occupies a contiguous block of
+    `m` outputs, so example `i` contributes `aᵢⱼ aᵢₖ covariance(ηᵢ)` to
+    feature block `(j, k)` before averaging. For `m = 1` it is `A[idx]ᵀ W A[idx] / |idx|`
     with `W = diag(covariance)`, the IRLS form;
   - `n_samples = n`.
 

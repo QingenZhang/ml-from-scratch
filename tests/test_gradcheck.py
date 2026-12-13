@@ -33,10 +33,11 @@ def test_wrong_gradient_fails_and_points_at_the_bad_entry(rng):
     assert result.worst_index == (3,)
 
 
-def test_matrix_shaped_parameters(rng):
+@pytest.mark.parametrize("order", ["C", "F"])
+def test_matrix_shaped_parameters(rng, order):
     X = rng.normal(size=(10, 3))
     Y = rng.normal(size=(10, 2))
-    W = rng.normal(size=(3, 2))
+    W = rng.normal(size=(3, 2)).copy(order=order)
     f = lambda W: 0.5 * np.sum((X @ W - Y) ** 2)
     g = lambda W: X.T @ (X @ W - Y)
     result = check_grad(f, g, W)
