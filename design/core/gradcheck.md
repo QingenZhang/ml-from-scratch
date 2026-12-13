@@ -151,10 +151,10 @@ flat_g[i] = (f_plus - f_minus) / (2.0 * eps)
   error (eps²) wants a small eps. But each f value carries round-off of about
   1e-16 × |f|, and dividing by 2·eps makes round-off grow like 1e-16 / eps.
   The two balance at roughly eps ≈ 1e-5 to 1e-6.
-- `x = np.array(x, dtype=float)` makes a private copy, so the caller's array
-  is never touched. `x.reshape(-1)` is then a *view* of that copy, so writing
-  `flat_x[i]` changes `x` itself. That is how one loop handles vectors and
-  matrices alike. The same trick fills `grad` through `flat_g`.
+- `np.array(x, dtype=float, order="C")` makes a private C-contiguous copy
+  even for transposed inputs. Both this copy and `np.empty_like(x)` for
+  the gradient can then be reshaped to flat views in C order. Writes to
+  `flat_x` perturb the array passed to `f`, and writes to `flat_g` fill `grad`.
 - Each coordinate is restored (`flat_x[i] = orig`) before moving on, so only
   one coordinate is ever perturbed.
 

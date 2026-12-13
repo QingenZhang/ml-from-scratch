@@ -54,7 +54,7 @@ def numerical_grad(
     ``x`` may have any shape; the result has the same shape. ``x`` itself
     is not modified.
     """
-    x = np.array(x, dtype=float)  # private copy, perturbed in place below
+    x = np.array(x, dtype=float, order="C")  # reshape(-1) must share storage
     grad = np.empty_like(x)
     flat_x = x.reshape(-1)
     flat_g = grad.reshape(-1)
