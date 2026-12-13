@@ -125,3 +125,68 @@ def numerical_jacobian(f, x, eps=1e-6):
 def jacobian():
     """The ``numerical_jacobian`` helper, as a fixture so test files need no import."""
     return numerical_jacobian
+
+
+# ------------------------------------- generative classifiers (module 3)
+
+
+@pytest.fixture
+def gauss2_data(rng):
+    """K=2, p=4, n=400: x | y=k ~ N(mu_k, Sigma) with one shared Sigma (the notes' GDA)."""
+    n, p = 400, 4
+    A = rng.normal(size=(p, p))
+    cov = A @ A.T / p + 0.5 * np.eye(p)
+    means = rng.normal(size=(2, p))
+    y = rng.integers(0, 2, n)
+    X = means[y] + rng.multivariate_normal(np.zeros(p), cov, size=n)
+    return X, y
+
+
+@pytest.fixture
+def gauss3_data(rng):
+    """K=3, p=4, n=600: x | y=k ~ N(mu_k, Sigma_k), a different Sigma_k per class."""
+    n, p, K = 600, 4, 3
+    y = rng.integers(0, K, n)
+    means = 2.0 * rng.normal(size=(K, p))
+    X = np.empty((n, p))
+    for k in range(K):
+        A = rng.normal(size=(p, p))
+        rows = y == k
+        X[rows] = means[k] + rng.normal(size=(rows.sum(), p)) @ A.T
+    return X, y
+
+
+@pytest.fixture
+def binary_counts(rng):
+    """Bernoulli NB data: n=300, p=20 binary features, K=3, phi_{j|k} in [0.1, 0.9]."""
+    n, p, K = 300, 20, 3
+    phi = rng.uniform(0.1, 0.9, size=(K, p))
+    y = rng.integers(0, K, n)
+    X = (rng.random((n, p)) < phi[y]).astype(float)
+    return X, y
+
+
+@pytest.fixture
+def word_counts(rng):
+    """Multinomial NB data: n=300 documents of 5 to 40 words, vocabulary 30, K=3."""
+    n, V, K = 300, 30, 3
+    phi = rng.dirichlet(5.0 * np.ones(V), size=K)  # no word is rare enough to go unseen
+    y = rng.integers(0, K, n)
+    lengths = rng.integers(5, 41, n)
+    X = np.stack([rng.multinomial(lengths[i], phi[y[i]]) for i in range(n)]).astype(float)
+    return X, y
+
+
+@pytest.fixture
+def sk_qda_is_mle():
+    """True if the installed scikit-learn's QDA divides Sigma_k by n_k (the MLE).
+
+    Older versions divided by n_k - 1, so their QDA is a different estimator.
+    Probed on a tiny data set rather than guessed from the version number.
+    """
+    from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis
+
+    X = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [5.0, 5.0], [6.0, 5.0], [5.0, 6.0]])
+    y = np.array([0, 0, 0, 1, 1, 1])
+    sk = QuadraticDiscriminantAnalysis(store_covariance=True).fit(X, y)
+    return bool(np.allclose(sk.covariance_[0], np.cov(X[:3].T, bias=True)))

@@ -144,7 +144,7 @@ Fitted attributes, beyond the `GLM` ones in `design/glm/base.md`:
 
 ### Dependencies
 
-NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`);
+NumPy; `mlfs.glm.base` (`ExponentialFamily`, `GLM`); `mlfs.core.validation` (`encode_labels`, `lookup_labels`);
 `mlfs.core.numerics` (`sigmoid`, `log_sigmoid`); `mlfs.core.metrics`
 (`accuracy_score`). It imports neither `softmax.py` nor `poisson.py`.
 
@@ -219,13 +219,13 @@ Five one-liners: everything else is inherited. `log1p(−μ)` is used for
 
 - `_targets(y, fitting=True)` calls `encode_labels`, requires exactly two
   classes (and suggests `SoftmaxRegression` for more), stores `classes_`
-  and returns the 0/1 indices. With `fitting=False` it calls the base's
-  `_lookup_labels`.
+  and returns the 0/1 indices. With `fitting=False` it calls
+  `core.validation.lookup_labels`.
 - `_make_family()` returns `Bernoulli()`; `_store` is the base default.
 - `predict_proba` stacks `[1 − p, p]` from `predict_mean`.
 - `predict` thresholds the logit at 0 and indexes `classes_`, so string
   labels come back as strings.
-- `score` first runs `_lookup_labels` on `y` so an unseen label raises
+- `score` first runs `lookup_labels` on `y` so an unseen label raises
   instead of silently counting as wrong, then calls `accuracy_score`.
 
 ### Tracing one Newton step (the gate's trace step)

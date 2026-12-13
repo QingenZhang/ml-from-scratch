@@ -14,8 +14,8 @@ import numpy as np
 
 from mlfs.core.metrics import accuracy_score
 from mlfs.core.numerics import log_softmax, logsumexp, softmax
-from mlfs.core.validation import encode_labels
-from mlfs.glm.base import GLM, ExponentialFamily, _lookup_labels
+from mlfs.core.validation import encode_labels, lookup_labels
+from mlfs.glm.base import GLM, ExponentialFamily
 
 Array = np.ndarray
 
@@ -67,7 +67,7 @@ class SoftmaxRegression(GLM):
                 raise ValueError(f"SoftmaxRegression needs at least 2 classes, got {len(classes)}")
             self.classes_ = classes
             return idx
-        return _lookup_labels(self.classes_, y)
+        return lookup_labels(self.classes_, y)
 
     def _make_family(self) -> Categorical:
         return Categorical(len(self.classes_))
@@ -96,5 +96,5 @@ class SoftmaxRegression(GLM):
 
     def score(self, X, y) -> float:
         """Accuracy of :meth:`predict`; an unseen label raises ``ValueError``."""
-        _lookup_labels(self.classes_, y)
+        lookup_labels(self.classes_, y)
         return accuracy_score(np.asarray(y), self.predict(X))
