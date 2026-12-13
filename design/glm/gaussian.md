@@ -1,6 +1,6 @@
 # `mlfs/glm/gaussian.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 2, GLMs (follow-up: OLS as a GLM)
 Derivation: `notes/glm.md` (notes 3.1, the Gaussian as an exponential
 family; 3.2.1, ordinary least squares as a GLM)
@@ -27,8 +27,10 @@ change `θ`):
 | Canonical link | identity, `g(μ) = μ` |
 | `b(y)` | `exp(−y²/2) / √(2π)` |
 
-With these, the base class's loss is `mean ½(y − θᵀx)²`, which is the
-notes' least-squares cost `J(θ)` divided by `n`. The Hessian `AᵀA/n` does not
+With these, the base class's loss is `mean(η²/2 − yη)`, which is
+`mean ½(y − θᵀx)²` minus the constant `mean(y²)/2` (the `θ`-free part of
+`log b(y)`, which the base loss leaves out). It has the same minimiser,
+gradient and Hessian as the notes' least-squares cost `J(θ)` divided by `n`. The Hessian `AᵀA/n` does not
 depend on `θ`, so Newton (IRLS with unit weights) solves the normal
 equations in **one** step from any start.
 
@@ -56,7 +58,7 @@ base tests do not depend on a model file.
 |---|---|---|
 | `predict(X)`, `predict_mean(X)` | `hθ(x) = θᵀx = μ` | Predicted mean |
 | `decision_function(X)` | `η = θᵀx` | Same as the prediction (identity link) |
-| `loss_history_` | `J(θ)/n` (eq. 1.1, without the constant) | `mean ½(y − θᵀx)²` (+ penalty) |
+| `loss_history_` | `J(θ)/n − mean(y²)/2` | `mean ½(y − θᵀx)²` minus a constant (+ penalty) |
 | `log_base_measure` | `log b(y) = −y²/2 − ½ log 2π` | |
 | `alpha` | `λ` (9.1) | L2 penalty on the averaged loss |
 
@@ -119,7 +121,8 @@ The fitted attributes are the `GLM` ones in `design/glm/base.md`, with `coef_`
 
 ### Contracts
 
-- **Penalty mapping.** The loss is `(1/2n)‖y − Aθ‖² + (α/2)‖w‖²`.
+- **Penalty mapping.** Up to the constant above, the loss is
+  `(1/2n)‖y − Aθ‖² + (α/2)‖w‖²`.
   Multiplying by `2n` gives `‖y − Aθ‖² + α·n‖w‖²`, so this model with
   `alpha` equals `linear.Ridge(alpha=α·n)` and scikit-learn's
   `Ridge(alpha=α·n)`. That's the same `n`-scaling as the `Ridge` row of the
@@ -162,8 +165,9 @@ short name applies). It uses the shared `reg_data` fixture (`n = 200`,
    `intercept_` match `mlfs.linear.Ridge(alpha=alpha·n)` and
    `sklearn.linear_model.Ridge(alpha=alpha·n)` to `1e-8`.
 4. **Invariants.**
-   - **The loss is the least-squares cost.** At the fit,
-     `loss_history_[-1]` equals `½·mean((y − predict(X))²)`, to `1e-12`.
+   - **The loss is the least-squares cost up to a constant.** At the fit,
+     `loss_history_[-1] + mean(y²)/2` equals `½·mean((y − predict(X))²)`,
+     to `1e-12`.
    - **The log-likelihood.** `log_likelihood(X, y)` equals
      `−½ mean((y − predict(X))²) − ½ log 2π`, to `1e-12`.
    - **One Newton step from anywhere.** From a random `theta0`, Newton
@@ -178,8 +182,57 @@ short name applies). It uses the shared `reg_data` fixture (`n = 200`,
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `Gaussian`
+
+```python
+sufficient_stat(y) = y[:, None]
+log_partition(η)   = η[:, 0]² / 2
+mean(η)            = copy of η                 # identity response
+covariance(η)      = ones((n, 1, 1))
+link(μ)            = copy of μ                 # identity link
+log_base_measure(y)= −y²/2 − ½ log 2π
+```
+
+Six one-liners, like the other families. `mean` and `link` return copies,
+so the caller can't alias the optimiser's arrays.
+
+### `GaussianRegression`
+
+- `_targets` returns a float copy of `y` after checking that it is 1-D and
+  finite. It doesn't learn anything about labels.
+- `_make_family()` returns `Gaussian()`; `_store` is the base default.
+- `predict` is `predict_mean`; `score` is `r2_score`, as in
+  `LinearRegression.score`.
+
+### Why Newton takes exactly one step
+
+`nll_objective` with this family gives the gradient `Aᵀ(Aθ − y)/n` and the
+Hessian `AᵀA/n`, whatever `θ` is. So the Newton step from any `θ₀` is
+`θ₀ − (AᵀA)⁻¹Aᵀ(Aθ₀ − y) = (AᵀA)⁻¹Aᵀy`, the normal-equations solution.
+On the second iteration the Newton decrement is at round-off level, so
+`optim.Newton` stops with `n_iter_ = 1`. The test also starts from
+`100 × N(0, 1)` to show this.
+
+### What the tests show
+
+- **OLS.** `coef_` and `intercept_` match `linear.LinearRegression` to
+  `1e-8` for all three of its solvers, with and without an intercept, and
+  Newton takes one iteration every time.
+- **Ridge.** With `alpha`, the fit matches both `linear.Ridge(α·n)` and
+  scikit-learn's `Ridge(α·n)` to `1e-8`.
+- **No cross-package import.** A test parses every file in `mlfs/glm/` and
+  fails if any of them imports `mlfs.linear`.
 
 ### Changes from the design
 
-*Added after implementation.*
+- **The loss is least squares up to a constant, not equal to it.** The
+  first draft of this doc said `loss_history_` was `mean ½(y − θᵀx)²`. The
+  base loss is `mean(a(η) − yη)`, which differs from that by `mean(y²)/2`,
+  the `θ`-free part of `log b(y)`. The doc and the test now say so.
+- **Base fix found here.** `GLM.predict_mean` read `self.family` before
+  checking that the model was fitted, so calling it before `fit` raised
+  `AttributeError` instead of `RuntimeError`. That affected every GLM's
+  `predict`/`predict_proba`. `predict_mean` now computes `η` (which runs
+  the fitted check) first, and `tests/test_glm_base.py` covers it.
+- **Extra test:** `test_glm_does_not_import_linear`, which turns the
+  no-cross-package-imports rule into a test.

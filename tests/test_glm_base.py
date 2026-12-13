@@ -196,8 +196,9 @@ def test_bad_input_raises(reg_data):
 
 def test_predict_before_fit_raises(reg_data):
     X, _, _ = reg_data
-    with pytest.raises(RuntimeError):
-        GaussianGLM().decision_function(X)
+    for method in ("decision_function", "predict_mean"):
+        with pytest.raises(RuntimeError):
+            getattr(GaussianGLM(), method)(X)
 
 
 def test_inputs_not_modified(reg_data):

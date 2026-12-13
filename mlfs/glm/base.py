@@ -274,7 +274,8 @@ class GLM:
 
     def predict_mean(self, X) -> Array:
         """``E[T(y) | x] = family.mean(eta)``, same shape as :meth:`decision_function`."""
-        mu = self.family.mean(self._eta(X))
+        eta = self._eta(X)  # raises RuntimeError before fit, before self.family exists
+        mu = self.family.mean(eta)
         return mu[:, 0] if mu.shape[1] == 1 else mu
 
     def log_likelihood(self, X, y) -> float:
