@@ -47,7 +47,7 @@ def tiny(rng):
     return X, y, Xt, yt
 
 
-def test_runs_shapes(tiny, tmp_path):
+def test_runs_shapes(tiny):
     mom = ex.momentum_runs(*tiny, epochs=2, hidden=4)
     assert set(mom) == set(ex.MOMENTA)
     for run in mom.values():
@@ -56,6 +56,12 @@ def test_runs_shapes(tiny, tmp_path):
     widths = ex.width_sweep(*tiny, widths=(2, 4), epochs=2)
     assert widths["widths"].tolist() == [2, 4]
     assert widths["test_accuracy"].shape == (2,)
+
+
+def test_plot_writes_png(tiny, tmp_path):
+    pytest.importorskip("matplotlib")
+    mom = ex.momentum_runs(*tiny, epochs=2, hidden=4)
+    widths = ex.width_sweep(*tiny, widths=(2, 4), epochs=2)
     out = tmp_path / "fig.png"
     ex.plot(mom, widths, out)
     assert out.stat().st_size > 0

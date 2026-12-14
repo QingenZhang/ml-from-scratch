@@ -137,7 +137,8 @@ NumPy, matplotlib; `mlfs.nn.mlp` (`MLPClassifier`). Standard library
 2. `momentum_runs` and `width_sweep` on a small synthetic 3-class set
    (2 epochs, tiny widths) return the documented keys and shapes, with
    accuracies in `[0, 1]`.
-3. `plot` writes a non-empty PNG to a temporary path.
+3. `plot` writes a non-empty PNG to a temporary path (skipped where
+   matplotlib is not installed, as in CI, which installs only `.[test]`).
 
 ## Code walkthrough
 
