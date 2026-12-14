@@ -1,6 +1,6 @@
 # `mlfs/decomp/ica.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 9, PCA and ICA
 Derivation: `notes/decomp.md` (notes ch. 13: the model `x = As`, the
 density `p(x) = Πⱼ p_s(wⱼᵀx)·|W|`, the sigmoid-CDF source density and
@@ -267,3 +267,131 @@ independent Laplace sources, mixed by a random well-conditioned `A`.
    invalid arguments, `batch_size > n`, rank-deficient data and
    `transform` before `fit` raise; inputs not modified; same seed, same
    result.
+
+## Code walkthrough
+
+Read the three functions of the model first (`log_density`,
+`log_likelihood`, `log_likelihood_grad`), then `sga` (the notes' rule),
+then `ICA.fit` (centring, whitening, the start).
+
+### `log_density(s)`
+
+```python
+return log_sigmoid(s) + log_sigmoid(−s)      # log g(s) + log(1 − g(s)) = log g'(s)
+```
+
+The naive `log(g(s)·(1 − g(s)))` loses all digits once `|s| ≳ 35`
+(`1 − g(s)` rounds to 0); `core.numerics.log_sigmoid` is
+`−logaddexp(0, −s)`, exact for any `s`. The density integrates to 1 (a
+test).
+
+### `log_likelihood(W, X)` and `log_likelihood_grad(W, X)`
+
+```python
+sign, logdet = slogdet(W)                    # log |det W| without overflow
+ℓ/n = log_density(X @ Wᵀ).sum() / n + logdet
+∇ = (1 − 2·sigmoid(X @ Wᵀ))ᵀ @ X / n + inv(W)ᵀ
+```
+
+`X @ Wᵀ` has row `i` equal to `W x⁽ⁱ⁾`, so `(1 − 2g(XWᵀ))ᵀ X` is
+`Σᵢ (1 − 2g(Wx⁽ⁱ⁾)) x⁽ⁱ⁾ᵀ`, the notes' first term summed over examples. The
+second term is the derivative of `log |det W|`, `(W⁻¹)ᵀ`, from the notes'
+`∇_W |W| = |W|(W⁻¹)ᵀ`. Where does `1 − 2g` come from? `d/ds log g'(s) =
+g''(s)/g'(s) = 1 − 2g(s)`, since `g' = g(1 − g)`. `slogdet` returns sign 0
+for a singular `W`, which becomes `−inf`. The gradient passes
+`core.gradcheck` to `1e-7`.
+
+### `sga(X, W, lr, max_iter, batch_size, tol, rng)`
+
+```python
+for epoch in range(max_iter):
+    order = rng.permutation(n)                       # the notes' shuffled order
+    for each batch B of `order`:
+        W += lr * ((1 − 2g(X_B Wᵀ))ᵀ X_B / |B| + inv(W)ᵀ)
+    history.append(log_likelihood(W, X)); path.append(W.copy())
+    stop if |mean(history[-5:]) − mean(history[-10:-5])| ≤ tol
+```
+
+With `batch_size = 1` the update is exactly the notes' rule for one
+example. The inverse is recomputed every step (a `d × d` inverse is cheap
+at `d = 3`, and `W` changes every step). `ℓ` and `W` are recorded once per
+epoch, not per step, so the history is cheap.
+
+The stopping rule compares means over windows of 5 epochs (see Changes
+from the design): with a constant learning rate, per-example SGA never
+settles, and `ℓ/n` jitters by about `1e-3` per epoch around its maximum.
+
+### `amari_distance(P)`
+
+```python
+P = |P|
+rows = (P / P.max(axis=1)).sum(axis=1) − 1     # 0 iff each row has one non-zero
+cols = (P / P.max(axis=0)).sum(axis=0) − 1     # 0 iff each column has one non-zero
+return (rows.sum() + cols.sum()) / (2d(d − 1))
+```
+
+Each row (column) term is in `[0, d − 1]`, so the normalisation puts the
+result in `[0, 1]`, with 1 for a matrix of equal entries. Dividing by the
+row and column maxima makes it blind to scaling, the absolute value to
+sign, and summing rows and columns to their order: the three ambiguities
+of 13.1.
+
+### `ICA.fit(X)`
+
+```python
+Xc = X − μ                                    # notes: zero-mean data
+K = whitening_matrix(Xc) if whiten else I
+W0 = _random_orthogonal(d, rng) or w_init
+run = sga(Xc Kᵀ, W0, …, rng)                  # the same rng: start, then shuffles
+components_ = run.W @ K                       # s = W K (x − μ)
+mixing_ = inv(components_)
+log_likelihood_history_ = run.history + log|det K|
+```
+
+The history shift is the change of variables: `log |det(WK)| = log |det W|
++ log |det K|`, and the sources `W K x` are the same either way, so the
+log-likelihood of `x` under `W K` is that of `z = Kx` under `W` plus a
+constant. With it, `log_likelihood_history_[-1] == score(X_train)` (a
+test). `_random_orthogonal` multiplies `Q` by the signs of `diag(R)` so
+the start is drawn uniformly over orthogonal matrices, not biased by
+NumPy's QR sign convention.
+
+### `transform`, `inverse_transform`, `score`
+
+`(X − μ) @ components_ᵀ`, `S @ mixing_ᵀ + μ` and
+`log_likelihood(components_, X − μ)`. `inverse_transform(transform(X))`
+returns `X` to `1e-10`.
+
+### What the tests show
+
+- On three mixed Laplace sources, every variant (whitened or not,
+  per-example or mini-batch) reaches an Amari distance below 0.05 and
+  each true source has a recovered one with `|corr| > 0.99`; the sources
+  match scikit-learn's `FastICA` (a different algorithm for the same
+  problem) one-to-one with `|corr| > 0.99`.
+- Full-batch ascent never decreases `ℓ` and ends with a gradient below
+  `1e-3`; the fitted `W` beats the identity and 20 random orthogonal
+  starts in likelihood.
+- `ℓ` is unchanged by permuting and sign-flipping the rows of `W`; ICA
+  fails (Amari > 0.15 from three starts) on Gaussian sources and on
+  uniform ones.
+- Without whitening, the notes' exact setup, per-example SGA still
+  separates the sources but needs about ten times as many epochs (about
+  130 against 14 at `lr = 0.01`), and on a badly conditioned `A`
+  (condition number about 100) it did not separate them in 200 epochs,
+  while the whitened version did. That is why `whiten=True` is the
+  default; the tests use `A` with condition number below 5.
+
+### Changes from the design
+
+- **Stopping rule.** The design stopped after one epoch whose `ℓ/n`
+  changed by at most `tol`. In practice the per-epoch change of
+  per-example SGA is noise of order `1e-3` that occasionally comes out
+  tiny, so runs stopped early by luck (once after 10 epochs with an Amari
+  distance of 0.05). `sga` now compares the mean of `ℓ/n` over the last 5
+  epochs with the mean over the 5 before (`_WINDOW = 5`), so it needs at
+  least 10 epochs and stops when the trend, not one epoch, has flattened.
+  The default `tol = 1e-4` is unchanged.
+- **Full-batch test.** It uses `lr = 0.5` and up to 1000 epochs (instead
+  of a small `lr`) so the gradient gets below `1e-3`; `ℓ` is still
+  monotone at that step size.

@@ -1,6 +1,6 @@
 # `mlfs/decomp/pca.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 9, PCA and ICA
 Derivation: `notes/decomp.md` (notes ch. 12: PCA as the unit vector `u`
 maximising the variance of the projections, `uᵀΣu`, which is the
@@ -184,3 +184,96 @@ covariance with eigenvalues from 10 down to 0.01), on a wide set
    PCA is invariant to rescaling a feature; a constant feature does not
    produce NaN; shapes; invalid arguments, `k > min(n, p)` and
    `transform` before `fit` raise; inputs not modified.
+
+## Code walkthrough
+
+Read `fit` first; it calls the two solvers and `_choose_k`.
+
+### `PCA.__init__`
+
+Validates eagerly, so a bad argument fails at construction rather than in
+`fit`: the solver name, an int `n_components ≥ 1`, or a float strictly
+inside `(0, 1)`. A `bool` is rejected explicitly because `True` is an
+`int` in Python and would otherwise mean "one component".
+
+### `PCA.fit(X)`
+
+```python
+mean_, scale_ = standardize(X, scale)        # μ, σ (σ = 1 without scale)
+Z = (X − μ) / σ                              # the notes' normalisation
+values, vectors = _eigen_svd(Z) or _eigen_eig(Z)
+ratio = values / values.sum()
+k = _choose_k(ratio, n_components, min(n, p))
+```
+
+then keeps the first `k` rows of `vectors` as `components_` and the first
+`k` eigenvalues as `explained_variance_`. Both solvers return all
+`min(n, p)` eigenpairs, so `total_variance_` (the denominator of the
+ratios) is `tr Σ` whatever `k` is, which is how scikit-learn defines the
+ratio as well. With `n < p` the covariance has only `n` non-zero
+eigenvalues (strictly, `n − 1` after centring), so more components than
+`min(n, p)` would be meaningless.
+
+Whitening is checked here, not in `transform`: a kept `λⱼ` that is zero
+relative to `λ₁` would make `transform` divide by zero, so `fit` refuses
+it and says to lower `n_components`.
+
+### `_eigen_svd(Z)`: the default solver
+
+```python
+_, s, Vt = svd(Z, full_matrices=False)       # Z = U diag(s) Vᵀ
+return s**2 / n, flip_signs(Vt)
+```
+
+`Σ = ZᵀZ/n = V diag(s²/n) Vᵀ`, so the rows of `Vᵀ` are the eigenvectors of
+`Σ` and `λⱼ = sⱼ²/n`, already in decreasing order. Forming `ZᵀZ` squares
+the condition number; the SVD works on `Z` directly, so small eigenvalues
+keep their relative accuracy. `singular_values_` is recomputed as
+`√(nλ)`, which is `s` for this solver and the same quantity for `"eig"`.
+
+### `_eigen_eig(Z)`: the notes' recipe
+
+`top_eigh(covariance(Z), min(n, p))`: build `Σ`, take its top eigenpairs.
+Line for line the notes' "top `k` eigenvectors of `Σ`". On
+well-conditioned data the two solvers agree to `1e-8` (a test).
+
+### `_choose_k(ratio, n_components, max_k)`
+
+`None` gives `max_k`. An int is checked against `max_k` (the error is
+raised here because only `fit` knows `n` and `p`). A float `f` gives
+`searchsorted(cumsum(ratio), f, side="right") + 1`, the first `k` whose
+cumulative ratio is strictly greater than `f`, scikit-learn's rule; it is
+capped at `max_k` in case round-off leaves the cumulative sum a hair
+below 1.
+
+### `transform`, `inverse_transform`, `reconstruction_error`
+
+```python
+Y = ((X − μ)/σ) @ Ukᵀ          # yⱼ = uⱼᵀ x, the notes' y⁽ⁱ⁾
+Y /= √λ                        # whitening only
+X̂ = (Y @ Uk) * σ + μ          # (multiply Y by √λ first when whitening)
+```
+
+`Y @ Uk` is `Σⱼ yⱼ uⱼ`, the orthogonal projection of the normalised `x`
+onto `span(u₁..u_k)`, since the `uⱼ` are orthonormal. `reconstruction_error`
+is the mean of `‖x − x̂‖²`. On the training data (with `scale=False`) the
+residual of each `x` is its component along `u_{k+1}..u_d`, so the mean
+squared residual is `λ_{k+1} + … + λ_d`: the notes' second derivation (PCA
+minimises the projection error), checked by a test.
+
+### What the tests show
+
+- Components (same signs), ratios, singular values, `transform` and
+  `inverse_transform` match scikit-learn's `PCA(svd_solver="full")` to
+  `1e-8`, on tall and wide data and for every `k`; `explained_variance_`
+  is scikit-learn's times `(n − 1)/n`; whitened outputs are scikit-learn's
+  times `√(n/(n − 1))`, with covariance exactly `I`.
+- `u₁` gives a projected variance of `λ₁`, more than any of 1000 random
+  unit vectors; the top-3 basis keeps more of `Σᵢ ‖y⁽ⁱ⁾‖²` than 200 random
+  orthonormal 3-bases; the reconstruction error is the discarded
+  variance.
+- Scaled PCA does not change when a feature's units change.
+
+### Changes from the design
+
+None.

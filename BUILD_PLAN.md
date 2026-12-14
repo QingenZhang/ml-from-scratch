@@ -24,7 +24,7 @@ Last updated: 14 Dec 2026.
 | 6 | Decision trees (`tree`) | 7 | Not started |
 | 7 | Ensembles (`ensemble`) | 8-9 | Not started |
 | 8 | Clustering and EM (`mixture`) | 10 | Code, tests and figures done (k-means, GMM by EM); derivation, gate and "what surprised you" remain (Troy) |
-| 9 | PCA and ICA (`decomp`) | 11 | Not started |
+| 9 | PCA and ICA (`decomp`) | 11 | Code, tests and figure done (PCA, ICA); derivation, gate and "what surprised you" remain (Troy) |
 | - | Buffer and exit test | 12 | Not started |
 
 ## Ground rules
@@ -330,13 +330,27 @@ before cutting a later module.
 ### Module 9: PCA and ICA (week 11)
 
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
-- [ ] Implement: `pca.py`, `ica.py` (optional), `ppca.py` (optional),
-  `kernel_pca.py` (optional)
-- [ ] Code walkthrough added to the design doc
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_pca.py`, `tests/test_ica.py` and
+  `tests/test_decomp_base.py`
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`base`](design/decomp/base.md) (normalising, covariance,
+  eigenvectors and whitening, shared by both models),
+  [`pca`](design/decomp/pca.md), [`ica`](design/decomp/ica.md), and the
+  experiment [`decomp_pca_ica`](design/experiments/decomp_pca_ica.md)
+- [x] Implement: `pca.py` (SVD and the notes' eigendecomposition
+  solvers, optional scaling and whitening, matching scikit-learn),
+  `ica.py` (the notes' Bell and Sejnowski maximum-likelihood rule, with
+  whitening and mini-batches; separates what scikit-learn's `FastICA`
+  separates). Not built: `ppca.py` and `kernel_pca.py` (optional, not in
+  the notes)
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`)
+- [x] Experiment (figure in `experiments/`): PCA's against ICA's
+  directions, the cocktail party, and which sources the sigmoid density
+  can separate ([`decomp_pca_ica.py`](experiments/decomp_pca_ica.py),
+  [figure](experiments/decomp_pca_ica.png),
+  [design](design/experiments/decomp_pca_ica.md))
 - [ ] Record what surprised you
 
 ### Week 12: buffer and exit test

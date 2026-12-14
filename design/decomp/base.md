@@ -1,6 +1,6 @@
 # `mlfs/decomp/base.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 9, PCA and ICA
 Derivation: `notes/decomp.md` (notes ch. 12: normalising the data and the
 empirical covariance `Σ`; ch. 13: zero-mean data for ICA)
@@ -152,3 +152,71 @@ package prefix is needed).
    applying it to `−V` gives the same result as to `V`.
 5. `whitening_matrix`: `covariance(Xc Kᵀ)` is `I` to `1e-10`;
    rank-deficient data (`n < p`, or a duplicated column) raises.
+
+## Code walkthrough
+
+Every function is a few lines of NumPy; the points worth knowing are the
+numerical choices.
+
+### `standardize(X, scale)`
+
+```python
+mean = X.mean(axis=0)
+std = X.std(axis=0)          # ddof = 0: divided by n, the notes' σⱼ
+std[std == 0.0] = 1.0        # constant feature: (x − μ)/1 = 0, not 0/0
+```
+
+It returns statistics, not data, so `PCA` and `ICA` can store them and
+apply the same normalisation in `transform`.
+
+### `covariance(Xc)`
+
+`Xc.T @ Xc / n`, then `(S + S.T) / 2`. The product is symmetric in exact
+arithmetic but can differ in the last bit between `S[i, j]` and
+`S[j, i]`; averaging makes it exactly symmetric, which `eigh` assumes (it
+reads only one triangle).
+
+### `flip_signs(V)`
+
+```python
+big = argmax(|V|, axis=1)                 # first maximum on a tie
+signs = sign(V[rows, big]); signs[signs == 0] = 1
+return V * signs[:, None]
+```
+
+The same rule as scikit-learn's `svd_flip(..., u_based_decision=False)`,
+which is what makes `PCA.components_` comparable entry by entry. `V` is
+copied first (`np.array`), so the caller's array is untouched.
+
+### `top_eigh(S, k)`
+
+`np.linalg.eigh` returns eigenvalues in ascending order with eigenvectors
+as columns; the code reorders them descending, keeps `k`, transposes so
+each eigenvector is a row (the layout of `components_`), and fixes the
+signs. A covariance is positive semi-definite, but round-off can make a
+zero eigenvalue come out as `−1e-17`; `np.maximum(values, 0)` clips it, so
+`√λ` and ratios never see a negative.
+
+### `whitening_matrix(Xc, rtol)`
+
+```python
+values, vectors = top_eigh(covariance(Xc))   # Σ = U Λ Uᵀ, rows of `vectors` are uⱼᵀ
+if values[-1] <= rtol * values[0]: raise
+return vectors / sqrt(values)[:, None]        # K = Λ^{-1/2} Uᵀ
+```
+
+Then `covariance(Xc Kᵀ) = K Σ Kᵀ = Λ^{-1/2} Uᵀ U Λ Uᵀ U Λ^{-1/2} = I`. The
+check is relative to the largest eigenvalue so it does not depend on the
+units of the data.
+
+### What the tests show
+
+`tests/test_decomp_base.py`: the statistics match NumPy's, the covariance
+equals `np.cov(..., bias=True)` and is exactly symmetric, eigenpairs
+satisfy `S u = λ u` to `1e-10` with orthonormal rows, the sign rule is
+idempotent and ignores the input's sign, whitened data have covariance
+`I` to `1e-10`, and `n < p` or a duplicated column raises.
+
+### Changes from the design
+
+None.

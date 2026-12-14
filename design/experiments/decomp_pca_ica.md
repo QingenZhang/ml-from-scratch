@@ -1,6 +1,6 @@
 # `experiments/decomp_pca_ica.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 9, PCA and ICA (the module's experiment)
 Derivation: notes ch. 12 (PCA: directions of maximum variance) and
 ch. 13 (ICA: the cocktail party, its ambiguities, and why the sources
@@ -129,5 +129,72 @@ NumPy, matplotlib (imported inside `plot`); `mlfs.decomp.pca.PCA`,
 `tests/test_experiment_decomp_pca_ica.py`: `iid_sources` shapes, zero
 mean and unit variance for each kind, unknown kind raises; `voices` has
 positive excess kurtosis in every column; `match` recovers a known
-permutation and signs; `separation_curves` on a small problem ends lower
-for Laplace than for Gaussian; `plot` writes a non-empty PNG.
+permutation and signs; `separation_curves` (`n = 2000`, 40 epochs) ends
+below 0.1 for Laplace and above 0.1 for Gaussian; `plot` writes a non-empty PNG.
+
+## Code walkthrough
+
+### Data: `mixing_matrix`, `iid_sources`, `voices`
+
+`mixing_matrix` redraws a Gaussian matrix until its condition number is
+at most 5, so that a failure in panel (c) is about the sources, not about
+an almost-singular `A`. `iid_sources` scales each distribution to unit
+variance (Laplace scale `1/√2`, uniform on `±√3`), so the three curves
+in (c) differ only in the shape of the distribution. `voices` builds each
+voice as a sine of its own frequency (23, 57, 101 cycles over the clip,
+random phase) times an envelope of random-length segments that are on
+with probability 0.4, plus noise of standard deviation 0.02; the long
+silences make the marginal distribution peaked at 0 with heavy tails
+(positive excess kurtosis, a test), the kind of source the sigmoid
+density suits.
+
+### `match(S, S_hat)`
+
+Builds the `d × d` correlation block between true and recovered sources,
+then repeatedly takes the largest remaining `|corr|`, pairs that row and
+column, and blanks them out. Greedy is enough here (and exact when ICA
+worked, since each row then has one large entry). It returns the signed
+correlations so the plot can flip each recovered source to the true sign.
+
+### `separation_curves`
+
+One `A` and one orthogonal start `W0` for all three kinds. Each kind is
+mixed, centred and whitened, and `decomp.ica.sga` runs with `tol = 0`
+for a fixed number of epochs, mini-batches of 10 (fast, same fixed point
+as the notes' rule). `W_path` holds `W` after each epoch, and each is
+turned into `amari_distance(W K A)`: `W K` is the full unmixing matrix
+applied to the centred mixtures, so `W K A` is the map from true to
+recovered sources.
+
+### `plot`
+
+- (a) Uses a fixed `A2` with non-orthogonal columns (one stretched by 2)
+  so the two answers visibly differ. PCA arrows are `uⱼ` scaled by
+  `2.5√λⱼ`; ICA arrows are the normalised columns of `mixing_`, each
+  flipped to point along the true column it is closest to (sign is one
+  of ICA's ambiguities). Axis limits come from the 99.5% quantile, since
+  Laplace samples have a few far outliers.
+- (b) Four groups of three traces, each offset vertically, over the first
+  1200 samples. Recovered sources (ICA, and PCA with `whiten=True`) are
+  reordered and sign-flipped by `match`, rescaled to unit variance, and
+  labelled with their `|corr|` to the true source.
+- (c) The three curves of `separation_curves`.
+
+### What the figure shows (seed 0)
+
+- (a) ICA's directions sit on the dashed true mixing directions; PCA's
+  are orthogonal and lie between them.
+- (b) ICA recovers all three voices with `|corr|` 1.00; PCA's whitened
+  components are still mixtures (`|corr|` 0.77 to 0.89).
+- (c) Laplace sources reach an Amari distance of about 0.02 in about 30
+  epochs. Gaussian sources stay high, as 13.1 predicts. Uniform sources
+  do not just fail to separate: their distance *rises*, from 0.46 at the
+  start to about 0.69, so the sigmoid model actively prefers mixtures of
+  sub-Gaussian sources (a sum of uniforms is closer to the heavy-tailed
+  model than a single uniform is).
+
+### Changes from the design
+
+- The test of `separation_curves` runs `n = 2000` for 40 epochs; the
+  smaller problem first planned (`n = 1000`, 30 epochs) had not finished
+  separating the Laplace sources (Amari about 0.12).

@@ -62,6 +62,10 @@ the other, for the understanding gate's trace step. The common ones:
 | `weights_`, `means_`, `covariances_` (GMM) | `φ`, `μ`, `Σ` (11.1) | |
 | `predict_proba` (GMM) | `w_j⁽ⁱ⁾` (11.1) | Responsibilities |
 | `score`, `lower_bound_` (GMM) | `ℓ(θ)/n` (11.1) | An average, as in scikit-learn; the notes' `ℓ` is a sum |
+| `components_` (PCA) | `u₁..u_k` (ch. 12) | Rows; signs fixed so each row's largest entry is positive |
+| `explained_variance_` (PCA) | eigenvalues `λⱼ` of `Σ` (ch. 12) | Divided by `n`: scikit-learn's times `(n − 1)/n` |
+| `components_`, `mixing_` (ICA) | `W`, `A = W⁻¹` (ch. 13) | Act on centred data; `W` includes the whitening matrix |
+| `score`, `log_likelihood_history_` (ICA) | `ℓ(W)/n` (13.3) | An average, like the GMM's |
 
 **Losses are averages, except where scikit-learn says otherwise.** Every
 `optim` objective is an average over samples. Penalty strengths follow
@@ -106,9 +110,9 @@ Each implementation file `mlfs/<package>/<file>.py` is tested in
 the same name, and the short form reads best. The rules, in order:
 
 1. **File name used in more than one package** (today: `base.py` in
-   `linear`, `glm`, `generative`, `svm` and `mixture`): `tests/test_<package>_<file>.py`, for every
+   `linear`, `glm`, `generative`, `svm`, `mixture` and `decomp`): `tests/test_<package>_<file>.py`, for every
    package, e.g. `test_linear_base.py`, `test_glm_base.py`, `test_generative_base.py`,
-   `test_svm_base.py`, `test_mixture_base.py`. When a new
+   `test_svm_base.py`, `test_mixture_base.py`, `test_decomp_base.py`. When a new
    file reuses an existing name, rename the existing test file to the
    prefixed form in the same pull request.
 2. **Experiment script** `experiments/<script>.py`:
@@ -166,3 +170,7 @@ in 1.14).
 | `experiments/mixture_kmeans.py` | [experiments/mixture_kmeans.md](experiments/mixture_kmeans.md) | Done |
 | `mlfs/mixture/gmm.py` | [mixture/gmm.md](mixture/gmm.md) | Done |
 | `experiments/mixture_em.py` | [experiments/mixture_em.md](experiments/mixture_em.md) | Done |
+| `mlfs/decomp/base.py` | [decomp/base.md](decomp/base.md) | Done |
+| `mlfs/decomp/pca.py` | [decomp/pca.md](decomp/pca.md) | Done |
+| `mlfs/decomp/ica.py` | [decomp/ica.md](decomp/ica.md) | Done |
+| `experiments/decomp_pca_ica.py` | [experiments/decomp_pca_ica.md](experiments/decomp_pca_ica.md) | Done |
