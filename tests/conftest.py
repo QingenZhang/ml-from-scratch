@@ -190,3 +190,29 @@ def sk_qda_is_mle():
     y = np.array([0, 0, 0, 1, 1, 1])
     sk = QuadraticDiscriminantAnalysis(store_covariance=True).fit(X, y)
     return bool(np.allclose(sk.covariance_[0], np.cov(X[:3].T, bias=True)))
+
+
+# --------------------------------------------------- kernels and SVM (module 4)
+
+
+@pytest.fixture
+def svm_linear_data(rng):
+    """n=400, p=5 standardised features, labels {0, 1} from a noisy hyperplane (not separable)."""
+    n, p = 400, 5
+    X = rng.normal(size=(n, p))
+    w = rng.normal(size=p)
+    y = (X @ w + 0.5 + 0.7 * rng.normal(size=n) > 0).astype(int)
+    X = (X - X.mean(axis=0)) / X.std(axis=0)
+    return X, y
+
+
+@pytest.fixture
+def svm_ring_data(rng):
+    """n=200, p=2: a noisy disc (class 0) inside a noisy ring (class 1); no line separates them."""
+    n = 200
+    y = np.repeat([0, 1], n // 2)
+    radius = np.where(y == 0, rng.uniform(0.0, 1.0, n), rng.uniform(1.3, 2.3, n))
+    angle = rng.uniform(0.0, 2.0 * np.pi, n)
+    X = np.column_stack([radius * np.cos(angle), radius * np.sin(angle)])
+    X += 0.3 * rng.normal(size=X.shape)
+    return X, y

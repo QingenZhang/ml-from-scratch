@@ -19,7 +19,7 @@ Last updated: 14 Dec 2026.
 | 1 | Linear regression (`linear`) | 1 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 2 | GLMs (`glm`) | 2 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 3 | Generative classifiers (`generative`) | 3 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
-| 4 | Kernels and SVM (`svm`) | 4-5 | Not started |
+| 4 | Kernels and SVM (`svm`) | 4-5 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 5 | Neural network (`nn`) | 6 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 6 | Decision trees (`tree`) | 7 | Not started |
 | 7 | Ensembles (`ensemble`) | 8-9 | Not started |
@@ -235,13 +235,25 @@ before cutting a later module.
 ### Module 4: kernels and SVM (weeks 4-5)
 
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
-- [ ] Implement: `kernel_ridge.py`, `pegasos.py` (optional) (week 4), `smo.py`
-  (week 5)
-- [ ] Code walkthrough added to the design doc
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_kernel_ridge.py`, `tests/test_pegasos.py`,
+  `tests/test_smo.py`, `tests/test_svm_base.py` and
+  `tests/test_svm_gram.py` (every Gram matrix symmetric PSD)
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`base`](design/svm/base.md), [`kernel_ridge`](design/svm/kernel_ridge.md),
+  [`pegasos`](design/svm/pegasos.md) (optional), [`smo`](design/svm/smo.md),
+  and the experiment [`svm_decision_boundary`](design/experiments/svm_decision_boundary.md)
+- [x] Implement: `kernel_ridge.py` (closed form and the notes' kernelised
+  LMS), `pegasos.py` (optional) (week 4), `smo.py` (dual SMO with the
+  maximal-violating-pair rule and the simplified random rule) (week 5),
+  plus `base.py` (labels, hinge objective, kernel parameters)
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`)
+- [x] Experiment (figure in `experiments/`): the RBF SVM's boundary,
+  margins and support vectors over a grid of `γ` and `C`:
+  [`svm_decision_boundary.py`](experiments/svm_decision_boundary.py),
+  [figure](experiments/svm_decision_boundary.png),
+  [design](design/experiments/svm_decision_boundary.md)
 - [ ] Record what surprised you
 
 ### Module 5: neural network (week 6)
