@@ -52,6 +52,10 @@ the other, for the understanding gate's trace step. The common ones:
 | `alpha` (penalty) | `λ` (9.1) | Never the notes' `α` |
 | `alpha` (naive Bayes) | the `1` of Laplace smoothing (4.2.1) | A pseudo-count, not a penalty; `alpha = 1` is Laplace |
 | `priors_` | `p(y)`; `φ` for two classes (4.1, 4.2) | Class priors of the generative classifiers |
+| `dual_coef_` (kernel ridge) | `β` (5.6) | `θ = Σᵢ βᵢφ(x⁽ⁱ⁾)` |
+| `alphas_` (SVM) | `α` (6.6) | Dual variables; never a penalty |
+| `coef_`, `intercept_` (SVM) | `w`, `b` (6.2) | SVMs keep `b` separate (no `x₀ = 1`) |
+| `gamma` (RBF kernel) | `1/(2σ²)` (5.4) | |
 
 **Losses are averages, except where scikit-learn says otherwise.** Every
 `optim` objective is an average over samples. Penalty strengths follow
@@ -75,6 +79,14 @@ knobs act on the fitted estimates and follow scikit-learn exactly:
 | `generative.QDA` | `reg_param = r` | `Σₖ ← (1 − r)Σₖ + r·I` (`QuadraticDiscriminantAnalysis`) |
 | `generative.BernoulliNB`, `generative.MultinomialNB` | `alpha` | Pseudo-count added to every feature value's count (no clipping at `1e-10`, unlike scikit-learn) |
 
+The kernel models and SVMs (Module 4):
+
+| Model | Objective | Knob relative to an averaged loss |
+|---|---|---|
+| `svm.KernelRidge` | `½‖y − Kβ‖² + (α/2)βᵀKβ` (sum) | `alpha` is `n` times larger; equal to scikit-learn's `KernelRidge` `alpha` |
+| `svm.SVC` | `½‖w‖² + C Σᵢ ξᵢ` (6.7, sum) | `C` as in the notes and scikit-learn; `λ = 1/(nC)` on the averaged hinge objective |
+| `svm.PegasosSVM` | `(α/2)‖w‖² + mean hinge` (average) | `alpha = λ = 1/(nC)` |
+
 Covariances are the notes' maximum-likelihood estimates (divided by `n`
 or `nₖ`), not the unbiased ones.
 
@@ -87,8 +99,9 @@ Each implementation file `mlfs/<package>/<file>.py` is tested in
 the same name, and the short form reads best. The rules, in order:
 
 1. **File name used in more than one package** (today: `base.py` in
-   `linear`, `glm` and `generative`): `tests/test_<package>_<file>.py`, for every
-   package, e.g. `test_linear_base.py`, `test_glm_base.py`, `test_generative_base.py`. When a new
+   `linear`, `glm`, `generative` and `svm`): `tests/test_<package>_<file>.py`, for every
+   package, e.g. `test_linear_base.py`, `test_glm_base.py`, `test_generative_base.py`,
+   `test_svm_base.py`. When a new
    file reuses an existing name, rename the existing test file to the
    prefixed form in the same pull request.
 2. **Experiment script** `experiments/<script>.py`:
@@ -133,3 +146,8 @@ in 1.14).
 | `mlfs/generative/gda.py` | [generative/gda.md](generative/gda.md) | Done |
 | `mlfs/generative/naive_bayes.py` | [generative/naive_bayes.md](generative/naive_bayes.md) | Done |
 | `experiments/generative_learning_curve.py` | [experiments/generative_learning_curve.md](experiments/generative_learning_curve.md) | Done |
+| `mlfs/svm/base.py` | [svm/base.md](svm/base.md) | Not yet |
+| `mlfs/svm/kernel_ridge.py` | [svm/kernel_ridge.md](svm/kernel_ridge.md) | Not yet |
+| `mlfs/svm/pegasos.py` (optional) | [svm/pegasos.md](svm/pegasos.md) | Not yet |
+| `mlfs/svm/smo.py` | [svm/smo.md](svm/smo.md) | Not yet |
+| `experiments/svm_decision_boundary.py` | [experiments/svm_decision_boundary.md](experiments/svm_decision_boundary.md) | Not yet |
