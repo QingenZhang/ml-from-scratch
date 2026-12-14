@@ -20,7 +20,7 @@ Last updated: 14 Dec 2026.
 | 2 | GLMs (`glm`) | 2 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 3 | Generative classifiers (`generative`) | 3 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 4 | Kernels and SVM (`svm`) | 4-5 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
-| 5 | Neural network (`nn`) | 6 | Not started |
+| 5 | Neural network (`nn`) | 6 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 6 | Decision trees (`tree`) | 7 | Not started |
 | 7 | Ensembles (`ensemble`) | 8-9 | Not started |
 | 8 | Clustering and EM (`mixture`) | 10 | Not started |
@@ -259,13 +259,20 @@ before cutting a later module.
 ### Module 5: neural network (week 6)
 
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests
-- [ ] Design doc (`design/`): purpose and structures
-- [ ] Implement: `modules.py` (linear, ReLU and softmax cross-entropy, each
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_modules.py` and `tests/test_mlp.py`
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`modules`](design/nn/modules.md), [`mlp`](design/nn/mlp.md), and the
+  experiment [`nn_mnist`](design/experiments/nn_mnist.md)
+- [x] Implement: `modules.py` (linear, ReLU and softmax cross-entropy, each
   with forward and backward), `mlp.py`
-- [ ] Code walkthrough added to the design doc
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`)
+- [x] Experiment (figure in `experiments/`): momentum against plain SGD,
+  and test accuracy against hidden width on MNIST (97.9% at 256 units):
+  [`nn_mnist.py`](experiments/nn_mnist.py),
+  [figure](experiments/nn_mnist.png),
+  [design](design/experiments/nn_mnist.md)
 - [ ] Record what surprised you
 
 ### Module 6: decision trees (week 7)

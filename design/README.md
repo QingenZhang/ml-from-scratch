@@ -69,6 +69,7 @@ differs between models:
 | `glm.LogisticRegression`, `glm.SoftmaxRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; scikit-learn's is `n` times larger (`α_sk = α·n`, `C = 1/(α·n)`) |
 | `glm.PoissonRegression` | `mean NLL + (α/2)‖θ‖²` (average) | same; equal to scikit-learn's `PoissonRegressor` `alpha` |
 | `glm.GaussianRegression` | `(1/2n)‖y − Xθ‖² + (α/2)‖θ‖²` (average, up to a constant) | same; `linear.Ridge` and scikit-learn's `Ridge` take `α·n` |
+| `nn.MLPClassifier` | `mean CE + (α/2) Σₗ ‖W[l]‖²` (average; biases not penalised) | same; scikit-learn's `MLPClassifier` divides its `alpha` by the batch size (`α_sk = α·batch_size`) |
 
 The generative classifiers (Module 3) have no loss to penalise; their
 knobs act on the fitted estimates and follow scikit-learn exactly:
@@ -151,3 +152,6 @@ in 1.14).
 | `mlfs/svm/pegasos.py` (optional) | [svm/pegasos.md](svm/pegasos.md) | Done |
 | `mlfs/svm/smo.py` | [svm/smo.md](svm/smo.md) | Done |
 | `experiments/svm_decision_boundary.py` | [experiments/svm_decision_boundary.md](experiments/svm_decision_boundary.md) | Done |
+| `mlfs/nn/modules.py` | [nn/modules.md](nn/modules.md) | Done |
+| `mlfs/nn/mlp.py` | [nn/mlp.md](nn/mlp.md) | Done |
+| `experiments/nn_mnist.py` | [experiments/nn_mnist.md](experiments/nn_mnist.md) | Done |
