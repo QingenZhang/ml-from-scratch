@@ -1,6 +1,6 @@
 # `experiments/mixture_em.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 8, clustering and EM (the module's experiment, EM part; the
 k-means part is [`mixture_kmeans`](mixture_kmeans.md))
 Derivation: notes 11.1 (EM for a mixture of Gaussians, soft against hard
@@ -128,4 +128,54 @@ NumPy; matplotlib (plot only).
 
 ## Code walkthrough
 
-*Added after implementation.*
+`sample_mixture` draws `z` with `rng.choice(k, p=weights)` and then
+`x = μ_z + L_z ε` with `L_z` the Cholesky factor of `Σ_z`, gathered per
+point and applied with one `einsum`. `agreement` tries all `k!`
+relabellings (six for `k = 3`). `run_em` builds each start with
+`mixture.gmm.init_params(X, k, "k-means++", rng)` from one shared
+`Generator` and runs `em` with `tol = 1e-6` and up to 1000 steps.
+
+`plot` takes the run with the highest final `ℓ/n`. Panel (a) recomputes
+the responsibilities at that run's starting parameters (the first entry
+of its `weights_path`, `means_path`, `covariances_path`); panel (b)
+uses its final `resp`. Point colours are `resp @ COLOURS`, so a point
+shared half and half between two components is drawn in the mix of
+their colours. `_ellipse` draws `N(μ, Σ)`'s 1- and 2-sd contours from
+`eigh(Σ)`: axes `2r√λ` along the eigenvectors. Panel (c) is
+`KMeans(n_init=10)` on the same points; panel (d) plots every run's
+`history`. The script takes under two seconds.
+
+### Results (seed 0)
+
+| | `ℓ/n` | Agreement with the true components |
+|---|---|---|
+| True parameters | −3.733 | (by construction) |
+| EM, best of 20 starts | −3.724 | 92.0% |
+| k-means, `k = 3` | | 78.3% |
+
+All 20 EM starts reach the same `ℓ/n` (−3.7238), in 19 to 61 iterations
+(median 24). Seeds 1 and 2 give the same picture: EM 90 to 91%, k-means
+78%.
+
+- **EM beats the true parameters on `ℓ`.** The maximum-likelihood fit of
+  600 points is by definition at least as likely as the generating
+  parameters on those points; the gap (0.009 per point) is overfitting
+  to the sample, small with 17 parameters and 600 points.
+- **k-means cuts the long component across.** Its boundaries are
+  perpendicular bisectors between centroids, so the long thin
+  component's far end goes to one cluster and its middle, where it meets
+  the vertical one, to another (panel (c)). EM's ellipses follow the
+  elongation. The 48 points (8%) it still assigns to the wrong component
+  are the ambiguous ones: their largest responsibility has median 0.69
+  (42 of 48 are below 0.8), against 0.9998 for the points it gets right.
+  They sit where the components overlap, and show as mixed colours in
+  (b).
+- The slowest runs in (d) sit on a plateau for several iterations before
+  climbing: two components start sharing one cluster and need a while to
+  separate, the EM version of k-means' local optimum, except that here
+  every start escapes it.
+
+### Changes from the design
+
+- Panel (d) uses a linear iteration axis (a symlog axis left almost no
+  tick labels).

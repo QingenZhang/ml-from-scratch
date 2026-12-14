@@ -14,7 +14,7 @@ in the `mixture` package can start from them without importing another
 model file:
 
 - `kmeans.py` uses them for its step 1.
-- `gmm.py` (not built yet) will want the same starting means for EM; it
+- `gmm.py` uses the same starting means for EM (`gmm.init_params`); it
   imports them from here rather than from `kmeans.py`.
 
 Two initialisers:
@@ -38,7 +38,7 @@ which is the one worth tracing by hand. The two do not produce the same
 centroids for the same seed, so tests check properties of the seeding
 rather than compare it with scikit-learn.
 
-Callers: `mixture.kmeans`, later `mixture.gmm`, the tests.
+Callers: `mixture.kmeans`, `mixture.gmm`, the tests.
 
 Out of scope: the greedy variant's local trials, sample weights, and
 k-means‖ (the parallel version).
@@ -114,7 +114,7 @@ None.
 ### Dependencies
 
 NumPy; `mlfs.core.kernels` (`squared_distances`);
-`mlfs.core.validation` (`check_X`). Used by `mlfs.mixture.kmeans`, later
+`mlfs.core.validation` (`check_X`). Used by `mlfs.mixture.kmeans` and
 `mlfs.mixture.gmm`. Imports no model file.
 
 ## Tests

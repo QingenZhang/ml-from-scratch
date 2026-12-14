@@ -1,6 +1,6 @@
 # `mlfs/mixture/gmm.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 8, clustering and EM
 Derivation: `notes/mixture.md` (notes 11.1 EM for a mixture of
 Gaussians; 11.3 general EM and the ELBO; 11.4 the mixture of Gaussians
@@ -103,6 +103,7 @@ class EMResult:
     resp: np.ndarray               # (n, k), the posterior at the final θ
     log_likelihood: float          # ℓ/n at the final θ
     history: np.ndarray            # (n_iter + 1,), ℓ/n at θ⁽⁰⁾ … θ⁽ⁿ_ⁱᵗᵉʳ⁾
+    weights_path: np.ndarray       # (n_iter + 1, k)
     means_path: np.ndarray         # (n_iter + 1, k, p)
     covariances_path: np.ndarray   # (n_iter + 1, k, p, p)
     n_iter: int
@@ -288,8 +289,9 @@ elongated covariances, and on 4-d overlapping data.
    responsibilities summing to 1 (log-sum-exp); a component given a single
    point keeps a positive-definite covariance thanks to the floor;
    `log_gaussian` raises `ValueError` on a singular `Σ` with no floor.
-5. **Behaviour.** Recovers the true parameters of well-separated
-   components (means to `0.15`, weights to `0.03`, up to relabelling);
+5. **Behaviour.** Recovers the parameters of the 3-component data (means
+   to `0.25`, covariances to `0.5`, weights to the sample proportions within `0.03`,
+   up to relabelling);
    `n_init` keeps the best of `run_log_likelihoods_`; `predict` is the
    argmax of `predict_proba`; `score` is the mean of `score_samples`;
    invalid arguments, a bad `init` tuple, `k > n` and use before `fit`
@@ -297,4 +299,109 @@ elongated covariances, and on 4-d overlapping data.
 
 ## Code walkthrough
 
-*Added after implementation.*
+Read it in the order of the notes: the density, the E-step, the M-step,
+the bound, then the loop and the class.
+
+### `log_gaussian(X, means, covariances)`
+
+```python
+for j:
+    L = cholesky(Σ_j)                          # Σ_j = L Lᵀ
+    Z = solve_triangular(L, (X − μ_j)ᵀ)        # (p, n), L⁻¹(x − μ_j)
+    out[:, j] = −½ Σ Z² − Σ log diag L − (p/2) log 2π
+```
+
+`(x − μ)ᵀΣ⁻¹(x − μ) = ‖L⁻¹(x − μ)‖²` and `log|Σ| = 2 Σ log diag L`, so the
+density needs one factorisation and one triangular solve per component,
+all `n` points at once (`core.numerics.solve_triangular` takes the `n`
+columns as right-hand sides). A `LinAlgError` from `cholesky` becomes a
+`ValueError` that names `reg_covar`.
+
+### `e_step`: `w_j⁽ⁱ⁾ = p(z⁽ⁱ⁾ = j | x⁽ⁱ⁾)`
+
+```python
+log_ρ = log φ + log_gaussian(X, μ, Σ)          # log p(x⁽ⁱ⁾, z⁽ⁱ⁾ = j), (n, k)
+log_px = logsumexp(log_ρ, axis=1)              # log p(x⁽ⁱ⁾)
+return log_ρ − log_px, mean(log_px)            # log w, ℓ/n
+```
+
+The notes' Bayes rule, in logs. `logsumexp` subtracts each row's largest
+`log ρ` before exponentiating, so a point a thousand standard deviations
+from every mean (all `log ρ` near −10⁶) still gets responsibilities that
+sum to 1. The normaliser is the per-example log-likelihood, so `ℓ` comes
+free with every E-step.
+
+### `m_step`: the notes' updates
+
+```python
+n_j = Σᵢ w_j⁽ⁱ⁾ + 10ε
+φ_j = n_j / n
+μ_j = Σᵢ w_j⁽ⁱ⁾ x⁽ⁱ⁾ / n_j                      # resp.T @ X
+Σ_j = Σᵢ w_j⁽ⁱ⁾ (x⁽ⁱ⁾ − μ_j)(x⁽ⁱ⁾ − μ_j)ᵀ / n_j + reg_covar·I
+```
+
+The covariance is `(w_j ⊙ Dᵀ) D / n_j` with `D = X − μ_j`, a weighted
+scatter matrix in one product; the floor goes on the diagonal through
+`flat[::p + 1]`. With one-hot `resp` this is GDA's maximum-likelihood
+fit with `z` as the labels (a test checks it), which is the notes' point
+about EM "pretending the guesses were correct".
+
+### `elbo`
+
+`Σᵢⱼ w_j⁽ⁱ⁾ (log p(x⁽ⁱ⁾, z⁽ⁱ⁾ = j) − log w_j⁽ⁱ⁾) / n`, skipping `w = 0`
+terms (their limit is 0). It recomputes `log ρ` rather than sharing
+`e_step`'s, so the tests can evaluate it at any `(Q, θ)` pair.
+
+### `init_params` and `em`
+
+`init_params` with a name takes means from `mixture.base.init_centroids`,
+hard-assigns each point to its nearest mean (a one-hot `resp`, as in
+k-means' assign step) and runs `m_step` once, so `θ⁽⁰⁾` has sensible
+weights and covariances. With a tuple, `_check_params` validates shapes,
+that the weights are a distribution, and that each covariance is
+symmetric and has a Cholesky factor.
+
+```python
+log_w, ℓ₀ = e_step(θ⁽⁰⁾)
+repeat max_iter times:
+    θ = m_step(X, exp(log_w), reg_covar)
+    log_w, ℓ = e_step(θ)
+    stop if |ℓ − ℓ_prev| < tol
+```
+
+Every `history` entry is `ℓ/n` at the parameters stored at the same
+index of the paths, and the loop ends on an E-step, so `resp` is the
+posterior at the returned `θ` and no extra pass is needed. scikit-learn's
+loop records the likelihood before its M-step, which is why the two
+agree exactly only when both run a fixed number of steps (`tol = 0`).
+
+### `GaussianMixture`
+
+`fit` draws every restart's start from one `Generator` and keeps the run
+with the largest final `ℓ/n`. The prediction methods share `_e_step`,
+which returns `log ρ` and `log p(x)`: `predict_proba` is
+`exp(log ρ − log p(x))`, `predict` the row-wise `argmax` of `log ρ` (the
+normaliser does not change it), `score_samples` is `log p(x)` and
+`score` its mean.
+
+### What the tests show
+
+- From the same start, after 1, 5 and 50 M-steps, weights, means and
+  covariances match scikit-learn's `GaussianMixture` to `1e-8`, and
+  `score` to `1e-10`.
+- `ℓ` never decreases, with and without the floor; and each link of the
+  notes' chain (11.13) holds separately: the ELBO equals `ℓ` at the
+  E-step's `Q`, the M-step raises the ELBO, and `ℓ ≥ ELBO` at the new
+  `θ`. Random Dirichlet `Q`s stay below `ℓ` (Jensen).
+- The M-step's output beats random perturbations of each parameter on
+  the ELBO, and with known `z` it is GDA's estimate to `1e-12`.
+
+### Changes from the design
+
+- `EMResult` gained `weights_path`, so a run's starting parameters can be
+  read back (the experiment draws them).
+- The recovery test compares the fitted weights with the sample's own
+  component proportions, not the generating ones (600 draws put them up to
+  0.04 apart), and uses tolerances of `0.25` for means and `0.5` for
+  covariances: the elongated components overlap, so EM's maximum-likelihood
+  fit is not the generating one even with the right labels.

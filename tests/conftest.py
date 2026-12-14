@@ -235,3 +235,14 @@ def overlap5(rng):
     centres = 3.0 * rng.normal(size=(6, 5))
     y = rng.integers(0, 6, 300)
     return centres[y] + 1.5 * rng.normal(size=(300, 5))
+
+
+@pytest.fixture
+def gmm3(rng):
+    """600 points from a known 3-component 2-d mixture (two elongated, one round), with z."""
+    weights = np.array([0.5, 0.3, 0.2])
+    means = np.array([[0.0, 0.0], [6.0, 5.0], [-5.0, 5.0]])
+    covs = np.array([[[4.0, 1.5], [1.5, 1.0]], [[0.5, 0.0], [0.0, 2.0]], [[1.0, 0.0], [0.0, 1.0]]])
+    z = rng.choice(3, size=600, p=weights)
+    X = means[z] + np.einsum("nij,nj->ni", np.linalg.cholesky(covs)[z], rng.normal(size=(600, 2)))
+    return X, z, (weights, means, covs)

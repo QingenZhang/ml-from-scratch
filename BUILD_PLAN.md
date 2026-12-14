@@ -23,7 +23,7 @@ Last updated: 14 Dec 2026.
 | 5 | Neural network (`nn`) | 6 | Code, tests and figure done; derivation, gate and "what surprised you" remain (Troy) |
 | 6 | Decision trees (`tree`) | 7 | Not started |
 | 7 | Ensembles (`ensemble`) | 8-9 | Not started |
-| 8 | Clustering and EM (`mixture`) | 10 | k-means code, tests and figure done; GMM not started; derivation, gate and "what surprised you" remain (Troy) |
+| 8 | Clustering and EM (`mixture`) | 10 | Code, tests and figures done (k-means, GMM by EM); derivation, gate and "what surprised you" remain (Troy) |
 | 9 | PCA and ICA (`decomp`) | 11 | Not started |
 | - | Buffer and exit test | 12 | Not started |
 
@@ -300,26 +300,31 @@ before cutting a later module.
 
 ### Module 8: clustering and EM (week 10)
 
-k-means is built; the GMM by EM is not started.
-
 - [ ] Derive (`notes/`)
-- [ ] Specify the tests: k-means done (the Tests section of each design
-  doc below, as `tests/test_kmeans.py`, `tests/test_mixture_base.py`);
-  `gmm.py` open
-- [ ] Design doc (`design/`): purpose and structures. k-means done:
-  [`base`](design/mixture/base.md) (k-means++ and random starts, shared
-  with the GMM), [`kmeans`](design/mixture/kmeans.md), and the experiment
-  [`mixture_kmeans`](design/experiments/mixture_kmeans.md); `gmm.py` open
-- [ ] Implement: `kmeans.py` done (Lloyd's algorithm with k-means++
-  seeding and restarts, matching scikit-learn from the same start),
-  `gmm.py` open
-- [ ] Code walkthrough added to the design doc: k-means done, `gmm.py` open
+- [x] Specify the tests: the Tests section of each design doc below, to
+  become `tests/test_kmeans.py`, `tests/test_gmm.py` and
+  `tests/test_mixture_base.py`
+- [x] Design doc (`design/`): purpose and structures.
+  Design: [`base`](design/mixture/base.md) (k-means++ and random starts,
+  shared by both models), [`kmeans`](design/mixture/kmeans.md),
+  [`gmm`](design/mixture/gmm.md), and the experiments
+  [`mixture_kmeans`](design/experiments/mixture_kmeans.md) and
+  [`mixture_em`](design/experiments/mixture_em.md)
+- [x] Implement: `kmeans.py` (Lloyd's algorithm with k-means++ seeding and
+  restarts), `gmm.py` (EM with full covariances, log-sum-exp
+  responsibilities and a covariance floor), both matching scikit-learn
+  from the same start
+- [x] Code walkthrough added to the design doc
 - [ ] Understanding gate: trace, rebuild, predict
-- [ ] Experiment (figure in `experiments/`): k-means done, `J` per
-  iteration and the local optima of random against k-means++ starts:
-  [`mixture_kmeans.py`](experiments/mixture_kmeans.py),
+- [x] Experiment (figure in `experiments/`): k-means' `J` per iteration
+  and its local optima from random against k-means++ starts
+  ([`mixture_kmeans.py`](experiments/mixture_kmeans.py),
   [figure](experiments/mixture_kmeans.png),
-  [design](design/experiments/mixture_kmeans.md); EM figure open
+  [design](design/experiments/mixture_kmeans.md)); EM step by step
+  against k-means on elongated clusters, with `ℓ` per iteration
+  ([`mixture_em.py`](experiments/mixture_em.py),
+  [figure](experiments/mixture_em.png),
+  [design](design/experiments/mixture_em.md))
 - [ ] Record what surprised you
 
 ### Module 9: PCA and ICA (week 11)

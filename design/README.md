@@ -59,6 +59,9 @@ the other, for the understanding gate's trace step. The common ones:
 | `n_clusters` | `k` (ch. 10) | |
 | `cluster_centers_`, `labels_` | `μ₁..μ_k`, `c⁽ⁱ⁾` (ch. 10) | Labels count from 0, the notes from 1 |
 | `inertia_` | `J(c, μ)`, the distortion (ch. 10) | A sum over examples, as in the notes and scikit-learn |
+| `weights_`, `means_`, `covariances_` (GMM) | `φ`, `μ`, `Σ` (11.1) | |
+| `predict_proba` (GMM) | `w_j⁽ⁱ⁾` (11.1) | Responsibilities |
+| `score`, `lower_bound_` (GMM) | `ℓ(θ)/n` (11.1) | An average, as in scikit-learn; the notes' `ℓ` is a sum |
 
 **Losses are averages, except where scikit-learn says otherwise.** Every
 `optim` objective is an average over samples. Penalty strengths follow
@@ -161,3 +164,5 @@ in 1.14).
 | `mlfs/mixture/base.py` | [mixture/base.md](mixture/base.md) | Done |
 | `mlfs/mixture/kmeans.py` | [mixture/kmeans.md](mixture/kmeans.md) | Done |
 | `experiments/mixture_kmeans.py` | [experiments/mixture_kmeans.md](experiments/mixture_kmeans.md) | Done |
+| `mlfs/mixture/gmm.py` | [mixture/gmm.md](mixture/gmm.md) | Done |
+| `experiments/mixture_em.py` | [experiments/mixture_em.md](experiments/mixture_em.md) | Done |
