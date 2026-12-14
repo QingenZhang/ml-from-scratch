@@ -56,6 +56,9 @@ the other, for the understanding gate's trace step. The common ones:
 | `alphas_` (SVM) | `α` (6.6) | Dual variables; never a penalty |
 | `coef_`, `intercept_` (SVM) | `w`, `b` (6.2) | SVMs keep `b` separate (no `x₀ = 1`) |
 | `gamma` (RBF kernel) | `1/(2σ²)` (5.4) | |
+| `n_clusters` | `k` (ch. 10) | |
+| `cluster_centers_`, `labels_` | `μ₁..μ_k`, `c⁽ⁱ⁾` (ch. 10) | Labels count from 0, the notes from 1 |
+| `inertia_` | `J(c, μ)`, the distortion (ch. 10) | A sum over examples, as in the notes and scikit-learn |
 
 **Losses are averages, except where scikit-learn says otherwise.** Every
 `optim` objective is an average over samples. Penalty strengths follow
@@ -100,9 +103,9 @@ Each implementation file `mlfs/<package>/<file>.py` is tested in
 the same name, and the short form reads best. The rules, in order:
 
 1. **File name used in more than one package** (today: `base.py` in
-   `linear`, `glm`, `generative` and `svm`): `tests/test_<package>_<file>.py`, for every
+   `linear`, `glm`, `generative`, `svm` and `mixture`): `tests/test_<package>_<file>.py`, for every
    package, e.g. `test_linear_base.py`, `test_glm_base.py`, `test_generative_base.py`,
-   `test_svm_base.py`. When a new
+   `test_svm_base.py`, `test_mixture_base.py`. When a new
    file reuses an existing name, rename the existing test file to the
    prefixed form in the same pull request.
 2. **Experiment script** `experiments/<script>.py`:
@@ -155,3 +158,6 @@ in 1.14).
 | `mlfs/nn/modules.py` | [nn/modules.md](nn/modules.md) | Done |
 | `mlfs/nn/mlp.py` | [nn/mlp.md](nn/mlp.md) | Done |
 | `experiments/nn_mnist.py` | [experiments/nn_mnist.md](experiments/nn_mnist.md) | Done |
+| `mlfs/mixture/base.py` | [mixture/base.md](mixture/base.md) | Done |
+| `mlfs/mixture/kmeans.py` | [mixture/kmeans.md](mixture/kmeans.md) | Done |
+| `experiments/mixture_kmeans.py` | [experiments/mixture_kmeans.md](experiments/mixture_kmeans.md) | Done |

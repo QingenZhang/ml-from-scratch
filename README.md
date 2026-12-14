@@ -76,7 +76,7 @@ The full plan, schedule and per-module checklist live in
 | 5 | Neural network (`nn`) | code and figure done; gate pending | [MLP on MNIST](experiments/nn_mnist.png) | |
 | 6 | Decision trees (`tree`) | not started | | |
 | 7 | Ensembles (`ensemble`) | not started | | |
-| 8 | Clustering and EM (`mixture`) | not started | | |
+| 8 | Clustering and EM (`mixture`) | k-means code and figure done; GMM not started | [k-means local optima](experiments/mixture_kmeans.png) | |
 | 9 | PCA and ICA (`decomp`) | not started | | |
 
 ### Module 0: what broke

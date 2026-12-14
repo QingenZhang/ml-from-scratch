@@ -216,3 +216,22 @@ def svm_ring_data(rng):
     X = np.column_stack([radius * np.cos(angle), radius * np.sin(angle)])
     X += 0.3 * rng.normal(size=X.shape)
     return X, y
+
+
+# ------------------------------------------------ clustering and EM (module 8)
+
+
+@pytest.fixture
+def blobs4(rng):
+    """Four well-separated 2-d Gaussian blobs, 100 points each, sd 1, centres 8 apart."""
+    centres = np.array([[0.0, 0.0], [8.0, 0.0], [0.0, 8.0], [8.0, 8.0]])
+    y = np.repeat(np.arange(4), 100)
+    return centres[y] + rng.normal(size=(400, 2)), y
+
+
+@pytest.fixture
+def overlap5(rng):
+    """Overlapping clusters in 5-d: 300 points around 6 random centres, sd 1.5."""
+    centres = 3.0 * rng.normal(size=(6, 5))
+    y = rng.integers(0, 6, 300)
+    return centres[y] + 1.5 * rng.normal(size=(300, 5))
