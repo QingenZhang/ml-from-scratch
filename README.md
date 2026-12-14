@@ -77,7 +77,7 @@ The full plan, schedule and per-module checklist live in
 | 6 | Decision trees (`tree`) | not started | | |
 | 7 | Ensembles (`ensemble`) | not started | | |
 | 8 | Clustering and EM (`mixture`) | code and figures done; gate pending | [k-means local optima](experiments/mixture_kmeans.png), [EM vs k-means](experiments/mixture_em.png) | |
-| 9 | PCA and ICA (`decomp`) | not started | | |
+| 9 | PCA and ICA (`decomp`) | code and figure done; gate pending | [PCA vs ICA, cocktail party](experiments/decomp_pca_ica.png) | |
 
 ### Module 0: what broke
 
