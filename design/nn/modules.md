@@ -1,6 +1,6 @@
 # `mlfs/nn/modules.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 5, neural network
 Derivation: `notes/nn.md` (notes 7.3 modules, 7.4.2 strategy, 7.4.3
 backward functions, 7.5 vectorisation)
@@ -227,4 +227,75 @@ fixed random `G`, whose gradient with respect to the output is exactly
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `Linear`
+
+```python
+def forward(self, A):
+    self._A = A                     # u[i-1], needed for dJ/dW
+    self._W = self.params["W"]      # the W this output was computed with
+    return A @ self._W + self.params["b"]
+
+def backward(self, V):
+    self.grads = {"W": self._A.T @ V,   # (7.69), summed over rows
+                  "b": V.sum(axis=0)}   # (7.70), summed over rows
+    return V @ self._W.T                # (7.67)
+```
+
+Why the row forms are right: for one example the notes have
+`∂J/∂W = v z⊤` with `W` `(n_out, n_in)`. Our `W` is the transpose, so
+one example contributes `z v⊤`, an `(n_in, n_out)` outer product; with
+the examples stacked as the rows of `A` and `V`, `Σᵢ zᵢ vᵢ⊤ = A⊤ V`.
+The bias is added to every row, so its gradient is the sum of the rows
+of `V`. The input gradient `W⊤ v` per example becomes `V W⊤` for the
+stack. `backward` builds a fresh `grads` dict, so a second call
+overwrites rather than accumulates.
+
+`forward` also caches the `W` it used (`_W`), not only `A`. `mlp.py`
+swaps `params["W"]` between passes (it points the module at a view of
+the optimiser's current vector), and the input gradient must use the
+weights that produced the output being differentiated. Caching both
+makes `backward` depend only on what `forward` saw.
+
+He initialisation draws `W ~ N(0, 2/n_in)`. Half the ReLU units are off
+on average, which halves the variance of the next layer's input; the
+factor 2 puts it back, so activations neither shrink nor grow with
+depth. The generator can be passed in (`seed=rng`), which is how
+`mlp.py` initialises all layers from one seed.
+
+### `ReLU`
+
+`forward` stores the boolean mask `Z > 0` and returns `Z * mask`;
+`backward` returns `V * mask`. That is (7.73) with `σ′(z) = 1{z > 0}`,
+which takes `σ′(0) = 0`. Storing the mask rather than `Z` is enough,
+because the derivative only needs the sign.
+
+### `SoftmaxCrossEntropy`
+
+```python
+log_p = log_softmax(Z, axis=1)              # Z - logsumexp(Z), row by row
+self.probs_ = np.exp(log_p)                 # phi
+return -log_p[np.arange(n), idx].mean()     # mean of -log phi_y
+
+# backward
+G = self.probs_.copy()
+G[np.arange(n), self.idx_] -= 1.0           # phi - e_y   (7.75)
+return G * (v / n)
+```
+
+The loss goes through `core.numerics.log_softmax`, which subtracts the
+row maximum inside `logsumexp`, so a logit of 1000 never reaches
+`exp`. The probabilities are `exp(log_p)` rather than a second softmax
+call, so loss and gradient come from the same numbers. The one-hot
+`e_y` is never built: subtracting 1 at `(i, yᵢ)` with fancy indexing
+does the same. The `1/n` is the mean; (7.75) is written for one example.
+
+Labels are checked to be integers in `0..K−1`: a float label array
+would index wrongly, so it raises rather than being cast.
+
+### Changes from the design
+
+- `Linear` caches `_W` as well as `_A` (see above); the design only
+  promised that backward uses the forward-time parameters.
+- The internal helper is `Module._require_cache(name)` as designed; the
+  loss module checks `probs_` directly because it is not a `Module`.
+- Otherwise as designed.

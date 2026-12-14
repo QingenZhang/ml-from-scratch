@@ -1,6 +1,6 @@
 # `experiments/nn_mnist.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 5, neural network
 Derivation: `notes/nn.md`
 
@@ -21,8 +21,8 @@ on the 10,000 test images, in two panels:
 - **(b) Width.** Final test accuracy against the number of hidden units
   (`hidden_sizes = (m,)` for `m` in 16, 32, 64, 128, 256, 512), with
   momentum, and a dashed line at the plan's 97% target. The property
-  shown: a linear classifier on raw pixels tops out near 92%; a single
-  hidden layer passes 97% once it is wide enough.
+  shown: a single hidden layer passes 97% once it is wide enough, and
+  extra width gives diminishing returns.
 
 MNIST is downloaded once into `data/mnist/` (git-ignored) from the
 public mirror `storage.googleapis.com/cvdf-datasets/mnist/` and parsed
@@ -141,4 +141,44 @@ NumPy, matplotlib; `mlfs.nn.mlp` (`MLPClassifier`). Standard library
 
 ## Code walkthrough
 
-*Added after implementation.*
+### Loading: `parse_idx` and `load_mnist`
+
+`parse_idx` reads the header with `struct.unpack(">{ndim}I")` (IDX
+sizes are big-endian) and wraps the payload with `np.frombuffer` at the
+header offset, so no bytes are copied until the reshape. It rejects a
+bad magic number, any type code but `0x08`, and a payload whose length
+does not match the shape. `load_mnist` downloads each missing file via
+a `.part` name and an atomic rename, decompresses with `gzip`, and
+scales pixels to `[0, 1]`.
+
+### The runs
+
+`_train` fits one `MLPClassifier(lr=LR, batch_size=BATCH, …)` and
+returns it with its test accuracy. `momentum_runs` trains the
+256-unit network twice, momentum 0 and 0.9; both use `seed`, so the
+initial weights and the minibatch order are identical and momentum is
+the only difference. `width_sweep` trains one network per width with
+momentum 0.9.
+
+`LR = 0.01` and `BATCH = 64` were chosen once by hand: with momentum
+0.9 the effective step is about `lr / (1 − 0.9) = 0.1`, which trains
+smoothly; plain SGD at the same `lr` is ten times more cautious.
+
+### Results (seed 0, 15 epochs)
+
+| Run | Final training loss | Test accuracy |
+|---|---|---|
+| 256 units, momentum 0 | 0.172 | 95.04% |
+| 256 units, momentum 0.9 | 0.026 | 97.92% |
+
+| Hidden units | 16 | 32 | 64 | 128 | 256 | 512 |
+|---|---|---|---|---|---|---|
+| Test accuracy | 94.94% | 96.95% | 97.48% | 97.83% | 97.92% | 97.96% |
+
+The plan's 97% is passed from 64 hidden units up. The full run takes
+about 4 minutes on four CPU cores.
+
+### Changes from the design
+
+- Panel (b)'s annotations show two decimals, so 96.95% is not printed
+  as "97.0" next to the 97% line.

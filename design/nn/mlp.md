@@ -1,6 +1,6 @@
 # `mlfs/nn/mlp.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 5, neural network
 Derivation: `notes/nn.md` (notes 7.2 MLP, 7.4.4 Algorithm 3, 7.5
 vectorisation)
@@ -207,4 +207,89 @@ package.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### Building the network: `init_params` and `_build`
+
+`_build(p, K)` turns `hidden_sizes = (m₁, …)` into the size list
+`[p, m₁, …, K]` and appends, for each consecutive pair, a `Linear`
+(preceded by a `ReLU` from the second one on). Each `Linear` gets
+`_index = k`, so its parameters are called `Wk` and `bk`. All layers
+draw their weights from one `np.random.default_rng(seed)`, so one seed
+fixes the whole initialisation. `_layout` records
+`(name, shape, start, stop)` for every parameter, in the order
+`W1, b1, W2, b2, …`: the map between the params dict and the flat
+vector. `init_params` calls `_build` and returns copies of the initial
+arrays.
+
+### Forward, backward and the objective: `loss_and_grad`
+
+```python
+self._set_params(params)                         # point the Linear modules at params
+logits = self._forward(X)                        # every module's forward, in order   (7.76)
+J = self.loss_module_.forward(logits, idx)       # mean cross-entropy
+grads = self._backward(self.loss_module_.backward(1.0))   # dJ/dJ = 1, then reverse  (7.80)-(7.84)
+if self.alpha > 0:
+    J += 0.5 * alpha * Σ ||Wk||²;  grads["Wk"] += alpha * Wk
+```
+
+`_backward(v)` is the whole of Algorithm 3 in three lines:
+
+```python
+for module in reversed(self.layers_):
+    v = module.backward(v)          # Linear: (7.81)-(7.83); ReLU: (7.84)
+return {f"{key}{k}": layer.grads[key] for each Linear, key in W, b}
+```
+
+Each `Linear.backward` stores `∂J/∂W[k]` and `∂J/∂b[k]` (7.81, 7.82)
+and returns `∂J/∂a[k−1]` (7.83); each `ReLU.backward` turns that into
+`∂J/∂z[k−1]` (7.84). The loop does not care how many layers there are,
+which is why one gradient check covers one and two hidden layers. The
+first `Linear` also returns `∂J/∂X`, which is computed and dropped
+(the notes stop at `k = 0` for the same reason).
+
+`_set_params` checks every key and shape first and only then assigns,
+so a bad dict leaves the network unchanged.
+
+### Training: `fit`
+
+```python
+w0 = self._pack(self.init_params(p, K))
+loss(w, sel) = loss_and_grad(_unpack(w), X[sel], idx[sel])[0]   # all rows if sel is None
+grad(w, sel) = _pack(loss_and_grad(_unpack(w), X[sel], idx[sel])[1])
+result = SGD(lr, momentum, batch_size, n_epochs, nesterov, seed).minimize(
+    Objective(loss, grad, n_samples=n), w0)
+```
+
+The network's parameters live in one flat vector because that is what
+`core.optim.SGD` optimises; reusing it means the momentum update, the
+minibatch shuffling and the per-epoch full-data loss (`loss_curve_`)
+are the same code Module 1 and 2 already test. `_unpack` returns
+reshaped slices of `w`, which are views, so moving the vector into the
+modules copies nothing; `_pack` concatenates the gradients back in the
+same order. The cost is one `concatenate` of the gradient per step,
+small next to the matrix products.
+
+After SGD, `params_` holds copies of the final arrays (not views into
+the optimiser's vector) and the modules are pointed at them.
+
+### Prediction
+
+`decision_function` checks the input width, re-points the modules at
+`params_` (a gradient check on the same object may have moved them) and
+runs `_forward`. `predict_proba` is `core.numerics.softmax` of the
+logits; `predict` takes the arg max of the logits (no softmax needed)
+after computing them, so an unfitted model raises `RuntimeError` before
+`classes_` is touched. `score` encodes `y` with `lookup_labels`, so an
+unseen label raises.
+
+### Changes from the design
+
+- `predict` computes the logits before indexing `classes_`; the first
+  version raised `AttributeError` on an unfitted model, which
+  `test_errors` caught (the same slip as Module 3's base class).
+- `loss_and_grad` raises `RuntimeError` if neither `init_params` nor
+  `fit` has built the network yet.
+- The `Linear` modules carry an `_index` attribute (their layer number)
+  so parameter names do not depend on where the `ReLU`s sit in
+  `layers_`.
+- `MLPClassifier` is exported from `mlfs.nn` with the modules.
+- Otherwise as designed.
