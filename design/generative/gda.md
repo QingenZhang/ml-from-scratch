@@ -79,7 +79,7 @@ tied-diagonal covariances (that is Gaussian naive Bayes).
 | `QDA.covariance_[k]` | `Σₖ` (not in the notes) | Class covariance |
 | `p` | `d` | Number of features |
 | `LDA.coef_[k]`, `LDA.intercept_[k]` | (none) | `Σ⁻¹μₖ` and `−½μₖᵀΣ⁻¹μₖ + log πₖ`: class `k`'s linear score |
-| `LDA.decision_function(X)` for `K = 2` | `θᵀx` (4.1.3, with `x₀ = 1`) | Log-odds `log p(y=1|x)/p(y=0|x)` |
+| `LDA.decision_function(X)` for `K = 2` | `θᵀx` (4.1.3, with `x₀ = 1`) | Log-odds `log p(y=1\|x)/p(y=0\|x)` |
 | `coef_[1] − coef_[0]`, `intercept_[1] − intercept_[0]` | `θ₁..θ_d`, `θ₀` | The logistic parameters that GDA implies |
 | `_chol` | `L` with `Σ = LLᵀ` | Cholesky factor |
 
@@ -149,7 +149,7 @@ covariance parameters and so needs more data per class.
 | `_factor(S, what, hint)` | `core.numerics.cholesky(S)`, turning `LinAlgError`, or a pivot with `Lⱼⱼ² ≤ 1e-12·max Sⱼⱼ`, into a `ValueError` that names `what` (the covariance and, for QDA, the class) and `hint` (the knob to turn) |
 | `_class_means(X, idx, K)` | `(K, p)` class means, computed with one `np.add.at` (no loop over examples) and divided by the class counts |
 | `LDA._fit_conditional(X, idx)` | Class means, pooled covariance `(X − M[idx])ᵀ(X − M[idx]) / n`, shrinkage, Cholesky, then `coef_ = (Σ⁻¹Mᵀ)ᵀ` (one `cho_solve` with `K` right-hand sides) and `intercept_ = −½ Σⱼ coef_ ⊙ M + log π` |
-| `LDA._conditional_log_likelihood(X)` | `X coef_ᵀ − ½ Σⱼ coef_ ⊙ M` plus the shared `−½‖L⁻¹x‖² − log|L| − (p/2)log 2π` per row |
+| `LDA._conditional_log_likelihood(X)` | `X coef_ᵀ − ½ Σⱼ coef_ ⊙ M` plus the shared `−½‖L⁻¹x‖² − log\|L\| − (p/2)log 2π` per row |
 | `QDA._fit_conditional(X, idx)` | Class means, then for each class (a loop over `K`, not over examples) the MLE covariance, `reg_param`, and its Cholesky factor and log-determinant |
 | `QDA._conditional_log_likelihood(X)` | `_gaussian_log_density` for each class, stacked to `(n, K)` |
 

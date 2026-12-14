@@ -69,12 +69,12 @@ matrices.
 | Code | Notes (4.2) | Meaning |
 |---|---|---|
 | `alpha` | the `1` added in Laplace smoothing | Pseudo-count per feature value; **not** a penalty `λ`, and not the learning rate `α` |
-| `BernoulliNB.feature_prob_[k, j]` | `φ_{j|y=k}` | `p(xⱼ = 1 | y = k)` |
-| `MultinomialNB.feature_prob_[k, v]` | `φ_{k|y}` in 4.2.2 (word `k`, class `y`) | `p(word = v | y = k)`; the notes reuse `k` for the word, the code uses `k` for the class |
+| `BernoulliNB.feature_prob_[k, j]` | `φ_{j\|y=k}` | `p(xⱼ = 1 \| y = k)` |
+| `MultinomialNB.feature_prob_[k, v]` | `φ_{k\|y}` in 4.2.2 (word `k`, class `y`) | `p(word = v \| y = k)`; the notes reuse `k` for the word, the code uses `k` for the class |
 | `feature_count_[k, j]` | `Σᵢ 1{xⱼ⁽ⁱ⁾ = 1 ∧ y⁽ⁱ⁾ = k}` (Bernoulli), `Σᵢ Σⱼ 1{xⱼ⁽ⁱ⁾ = v ∧ y⁽ⁱ⁾ = k}` (multinomial) | Numerator counts before smoothing |
-| `p` (`n_features_in_`) | `d` (Bernoulli), `|V|` (multinomial) | Vocabulary size |
+| `p` (`n_features_in_`) | `d` (Bernoulli), `\|V\|` (multinomial) | Vocabulary size |
 | row sum of `X` (multinomial) | `dᵢ` | Document length |
-| word indices `0..|V|−1` | `1..|V|` | Off by one |
+| word indices `0..\|V\|−1` | `1..\|V\|` | Off by one |
 | `priors_[1]` (`K = 2`) | `φ_y` | `p(y = 1)` |
 
 ### Public interface
