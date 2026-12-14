@@ -1,6 +1,6 @@
 # `experiments/mixture_kmeans.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 8, clustering and EM (the module's experiment, step 5, k-means
 part; the EM figure comes with `gmm.py`)
 Derivation: notes ch. 10 (k-means as coordinate descent on `J`; local
@@ -124,4 +124,48 @@ NumPy; matplotlib (plot only).
 
 ## Code walkthrough
 
-*Added after implementation.*
+`blob_grid` puts the nine centres on a `{0, 4, 8}²` grid and adds
+`N(0, 0.6²I)` noise, 60 points each. `run_many` seeds one `Generator` and
+draws every start from it with `mixture.base.init_centroids`, then runs
+`mixture.kmeans.lloyd` with `tol = 0`, so every run stops at a fixed
+point and its final `J` is a true local optimum of Lloyd's algorithm.
+The runs are independent of `KMeans` on purpose: the figure is about
+single runs, which `KMeans(n_init=...)` would hide by keeping the best.
+
+`plot` finds the best `J` over all runs, picks for panel (a) the first
+random-start run more than 1% above it, and draws its points coloured by
+final cluster with each centroid's `center_path`. Panel (b) plots every
+`history` on a log axis; panel (c) is a jittered strip of final `J` with
+the share of runs within 0.1% of the best in the tick labels. The whole
+script takes about a second.
+
+### Results (seed 0, 100 runs per start)
+
+| Start | Runs reaching the best J (365.1) | Median iterations | Worst final J |
+|---|---|---|---|
+| Random examples (notes) | 37% | 7 | 1344 |
+| k-means++ | 67% | 3.5 | 1256 |
+
+Seeds 1 to 3 give 25 to 30% for random starts and 56 to 64% for
+k-means++.
+
+The final `J` values fall on three levels, about 365, 800 and 1250: the
+right answer, then one blob split between two centroids while one
+centroid sits between two blobs (panel (a)), then that mistake twice.
+Lloyd's algorithm cannot leave such a state: no single point changes its
+nearest centroid, so both coordinate steps are already optimal. That is
+the notes' "susceptible to local optima" in one picture, and why their
+remedy (many starts, keep the lowest `J`) works: with a third of random
+starts succeeding, ten restarts miss with probability about `0.63¹⁰ ≈ 1%`.
+
+k-means++ halves the iterations and doubles the success rate, but a third
+of its runs still end in a local optimum: D² seeding makes a bad start
+unlikely, not impossible. Every line in panel (b) is non-increasing.
+
+### Changes from the design
+
+- The "% find the best" labels moved from text above the strips (it
+  collided with the title) into the tick labels.
+- The plan's dataset list has no clustering set; this figure uses
+  synthetic blobs, like the earlier modules' figures, because the point is
+  a picture of the local optima.

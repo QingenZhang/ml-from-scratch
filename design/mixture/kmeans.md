@@ -1,6 +1,6 @@
 # `mlfs/mixture/kmeans.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 8, clustering and EM
 Derivation: `notes/mixture.md` (notes ch. 10: the k-means algorithm and
 the distortion function `J(c, μ)`)
@@ -169,7 +169,7 @@ the features first otherwise).
 
 | Helper | What it does |
 |---|---|
-| `_update(X, labels, k, d2)` | The update step: per-cluster means via `np.add.at`; any empty cluster moves onto the point with the largest distance to its own new centroid |
+| `_update(X, labels, k)` | The update step: per-cluster means via `np.add.at`; any empty cluster moves onto the point with the largest distance to its own new centroid |
 | `KMeans._check_fitted()` | `RuntimeError` before `fit` |
 
 ### Classes and data structures
@@ -237,4 +237,118 @@ and a 5-feature set with overlapping clusters.
 
 ## Code walkthrough
 
-*Added after implementation.*
+Read it in the order of the notes' algorithm: `assign`, `_update`, then
+`lloyd` that alternates them, then `KMeans` that restarts `lloyd`.
+
+### `distortion(X, centers, labels)`
+
+```python
+diff = X - centers[labels]          # x⁽ⁱ⁾ − μ_{c⁽ⁱ⁾}, (n, p)
+return einsum("ij,ij->", diff, diff)
+```
+
+`centers[labels]` gathers each point's own centroid, so this is the notes'
+`J` line for line. It is computed from the differences rather than from
+the `‖x‖² + ‖μ‖² − 2x·μ` expansion that `assign` uses, because the
+expansion loses digits when `‖x‖` is large next to `‖x − μ‖`, and the
+monotonicity tests compare consecutive values of `J`.
+
+### `assign(X, centers)`: minimise `J` over `c`
+
+```python
+D = squared_distances(X, centers)   # (n, k), ‖x⁽ⁱ⁾ − μ_j‖²
+labels = argmin(D, axis=1)          # c⁽ⁱ⁾ := argmin_j
+```
+
+One `(n, k)` matrix from `core.kernels.squared_distances` (the expansion,
+one matrix product, `O(nkp)`), then a row-wise `argmin`, which breaks ties
+towards the lower index. It also returns the chosen distances, which
+nothing in the loop needs but callers find handy.
+
+### `_update(X, labels, k)`: minimise `J` over `μ`
+
+```python
+counts = bincount(labels, minlength=k)      # Σᵢ 1{c⁽ⁱ⁾ = j}
+add.at(sums, labels, X)                     # Σᵢ 1{c⁽ⁱ⁾ = j} x⁽ⁱ⁾
+centers[nonempty] = sums / counts           # the notes' μ_j
+```
+
+`np.add.at` is the unbuffered scatter-add: `sums[labels] += X` would add
+only one row per cluster when a label repeats. Clusters with no points
+keep no mean; each one is moved onto one of the points farthest from
+their own new centroid (largest `‖x⁽ⁱ⁾ − μ_{c⁽ⁱ⁾}‖²` first, a stable sort
+so ties are deterministic). As the Purpose explains, this never raises
+`J`: the empty centroid has no points yet, and the next `assign` gives it
+at least the point it sits on.
+
+### `lloyd(X, centers, max_iter, tol)`
+
+```python
+labels = assign(X, centers)                       # c⁽⁰⁾ for μ⁽⁰⁾
+history = [J(c⁽⁰⁾, μ⁽⁰⁾)]
+repeat max_iter times:
+    new_centers = _update(X, labels, k)           # μ⁽ᵗ⁺¹⁾ from c⁽ᵗ⁾
+    new_labels  = assign(X, new_centers)          # c⁽ᵗ⁺¹⁾ from μ⁽ᵗ⁺¹⁾
+    shift = ‖μ⁽ᵗ⁺¹⁾ − μ⁽ᵗ⁾‖²_F
+    history.append(J(c⁽ᵗ⁺¹⁾, μ⁽ᵗ⁺¹⁾))
+    stop if c⁽ᵗ⁺¹⁾ == c⁽ᵗ⁾ or shift ≤ tol · mean(var(X))
+```
+
+- One iteration is "update, then assign", the reverse of the notes'
+  order inside the loop. The first assign is done before the loop, so the
+  sequence of steps is the notes' exactly, and every recorded `J` is at a
+  pair `(c, μ)` where `c` is the nearest-centroid assignment for `μ`. That
+  is what `labels_` and `inertia_` mean, so the run ends consistent
+  without the extra assign step scikit-learn does after a `tol` stop.
+- If the assignment did not change, the next update would reproduce
+  `μ⁽ᵗ⁺¹⁾`: a fixed point of both coordinate steps, so it stops. With
+  `tol = 0` the other test only fires when the centroids did not move at
+  all, which is a fixed point too.
+- The tolerance is scaled by `mean(var(X, axis=0))`, as in
+  scikit-learn, so it is relative to the spread of the data.
+- `center_path` copies the centroids at each step (`(n_iter + 1)·k·p`
+  floats), cheap at this scale and what the experiment draws.
+
+Counting iterations differs from scikit-learn by one in either direction
+(it counts assign-then-update rounds and checks the labels one step
+later), so the tests compare results, not `n_iter_`.
+
+### `KMeans.fit`
+
+```python
+rng = default_rng(seed)
+for run in range(n_init):                        # 1 when init is an array
+    start = init_centroids(X, k, init, rng)      # mixture.base
+    result = lloyd(X, start, max_iter, tol)
+    keep result if result.inertia < best.inertia # first wins a tie
+```
+
+One `Generator` feeds every restart, so `n_init = 1` with a seed gives
+exactly the first of the `n_init = 10` runs with that seed (a test relies
+on it). `run_inertias_` keeps every run's final `J`, which is how the
+local optima in the notes become visible.
+
+### `predict`, `transform`, `score`
+
+`predict` is `assign` against the fitted centroids. `transform` is the
+square root of `squared_distances` (Euclidean, as in scikit-learn).
+`score` assigns and returns `−distortion`, so on the training data it is
+exactly `−inertia_`.
+
+### What the tests show
+
+- From the same start (k-means++ and random-example starts, three seeds,
+  blobs and overlapping 5-d data), centroids match scikit-learn's Lloyd to
+  `1e-8`, labels exactly, inertia to `1e-8`; with the default `tol` the
+  inertia agrees to `1e-6`.
+- `J` never increases, run by run and half-step by half-step, and at
+  convergence each centroid is the mean of its points.
+- A centroid placed at (1000, 1000), whose cluster is empty from the
+  start, is relocated, and the run still ends with four non-empty
+  clusters and a non-increasing `J`.
+
+### Changes from the design
+
+- `_update` takes `(X, labels, k)`; the `d2` argument in the first draft
+  was not needed, since the empty-cluster rule measures distances to the
+  new centroids, which `_update` computes itself.
