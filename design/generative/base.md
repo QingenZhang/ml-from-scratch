@@ -54,9 +54,9 @@ anything that is not a closed-form generative model.
 | `K` (`len(classes_)`) | 2 classes `{0, 1}` in 4.1 and 4.2 | Number of classes; the code allows `K ≥ 2` |
 | `priors_[k]` | `p(y = k)`; for `K = 2`, `priors_[1]` is `φ` (4.1) or `φ_y` (4.2) | Class prior `πₖ` |
 | `class_count_[k]` | `Σᵢ 1{y⁽ⁱ⁾ = k}` | Training examples in class `k` |
-| `_conditional_log_likelihood(X)[i, k]` | `log p(x⁽ⁱ⁾ | y = k)` | From the subclass |
-| `predict_joint_log_proba(X)[i, k]` | `log p(x⁽ⁱ⁾ | y = k) p(y = k)` | Bayes' numerator, in logs |
-| `predict_proba(X)[i, k]` | `p(y = k | x⁽ⁱ⁾)` | Bayes' rule |
+| `_conditional_log_likelihood(X)[i, k]` | `log p(x⁽ⁱ⁾ \| y = k)` | From the subclass |
+| `predict_joint_log_proba(X)[i, k]` | `log p(x⁽ⁱ⁾ \| y = k) p(y = k)` | Bayes' numerator, in logs |
+| `predict_proba(X)[i, k]` | `p(y = k \| x⁽ⁱ⁾)` | Bayes' rule |
 | `log_likelihood(X, y)` | `ℓ / n` | Mean joint log-likelihood `(1/n) Σᵢ log p(x⁽ⁱ⁾, y⁽ⁱ⁾)` |
 | class indices `0..K−1` | classes `0, 1` | Sorted labels, as `core.validation.encode_labels` gives them |
 
