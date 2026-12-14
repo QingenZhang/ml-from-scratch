@@ -3,7 +3,7 @@
 ``random_centroids`` is the notes' suggestion (ch. 10: k distinct training
 examples at random); ``kmeans_plusplus`` is D^2 seeding (Arthur and
 Vassilvitskii, 2007), one draw per centroid. Both live here so k-means and
-the GMM (later) share them without importing each other.
+the GMM share them without importing each other.
 
 Design: ``design/mixture/base.md``.
 """

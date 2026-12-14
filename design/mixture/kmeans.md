@@ -47,8 +47,9 @@ Two choices the notes leave open:
   per-feature variance (scikit-learn's rule, so `tol` means the same on
   both sides), or after `max_iter` iterations.
 
-Callers: the tests, the Module 8 experiment, users. `gmm.py` (later) does
-not import this file; shared pieces live in `mixture/base.py`.
+Callers: the tests, both Module 8 experiments (`mixture_em` uses
+`KMeans` as the hard-clustering comparison), users. `gmm.py` does not
+import this file; shared pieces live in `mixture/base.py`.
 
 Out of scope: sample weights, Elkan's triangle-inequality acceleration,
 mini-batch k-means, choosing `k`, and k-medoids.
