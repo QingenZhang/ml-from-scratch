@@ -146,8 +146,8 @@ in 1.14).
 | `mlfs/generative/gda.py` | [generative/gda.md](generative/gda.md) | Done |
 | `mlfs/generative/naive_bayes.py` | [generative/naive_bayes.md](generative/naive_bayes.md) | Done |
 | `experiments/generative_learning_curve.py` | [experiments/generative_learning_curve.md](experiments/generative_learning_curve.md) | Done |
-| `mlfs/svm/base.py` | [svm/base.md](svm/base.md) | Not yet |
-| `mlfs/svm/kernel_ridge.py` | [svm/kernel_ridge.md](svm/kernel_ridge.md) | Not yet |
-| `mlfs/svm/pegasos.py` (optional) | [svm/pegasos.md](svm/pegasos.md) | Not yet |
-| `mlfs/svm/smo.py` | [svm/smo.md](svm/smo.md) | Not yet |
-| `experiments/svm_decision_boundary.py` | [experiments/svm_decision_boundary.md](experiments/svm_decision_boundary.md) | Not yet |
+| `mlfs/svm/base.py` | [svm/base.md](svm/base.md) | Done |
+| `mlfs/svm/kernel_ridge.py` | [svm/kernel_ridge.md](svm/kernel_ridge.md) | Done |
+| `mlfs/svm/pegasos.py` (optional) | [svm/pegasos.md](svm/pegasos.md) | Done |
+| `mlfs/svm/smo.py` | [svm/smo.md](svm/smo.md) | Done |
+| `experiments/svm_decision_boundary.py` | [experiments/svm_decision_boundary.md](experiments/svm_decision_boundary.md) | Done |

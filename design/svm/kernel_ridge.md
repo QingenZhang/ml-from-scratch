@@ -1,6 +1,6 @@
 # `mlfs/svm/kernel_ridge.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 4, kernels and SVM
 Derivation: `notes/svm.md` (notes 5.2 LMS with features, 5.3 LMS with
 the kernel trick, 5.4 properties of kernels)
@@ -90,6 +90,8 @@ class KernelRidge:
     def fit(self, X, y) -> "KernelRidge": ...
     def predict(self, X) -> np.ndarray: ...       # (m,)
     def score(self, X, y) -> float: ...           # R²
+
+def lms_objective(K, y, alpha=0.0) -> Objective
 ```
 
 ### Class and function reference
@@ -118,12 +120,23 @@ on up to a few thousand examples (the Gram matrix is `n × n`).
 - `predict(X)`: `K(X, X_fit_) @ dual_coef_`, shape `(m,)`.
 - `score(X, y)`: `R²` of `predict` (`core.metrics.r2_score`).
 
+#### `lms_objective(K, y, alpha=0.0)`
+
+The kernelised LMS problem as a `core.optim.Objective` over `β`, the
+object the `"lms"` solver hands to `GradientDescent` (and the one the
+gradient check tests).
+
+- **Arguments:** `K` `(n, n)` Gram matrix, `y` `(n,)`, `alpha` the ridge
+  `λ ≥ 0`.
+- **Returns:** an `Objective` with `loss(β) = J/n` and
+  `grad(β) = ((K + λI)β − y)/n`, and `n_samples = n`.
+
 #### Internal helpers
 
 | Helper | What it does |
 |---|---|
 | `KernelRidge._solve_cholesky(K, y)` | `cholesky_solve(K, y, jitter=alpha)` (the jitter is exactly `+λI`), turning `LinAlgError` into the `ValueError` above |
-| `KernelRidge._solve_lms(K, y)` | Builds the `Objective` above and runs `GradientDescent(lr, max_iter, tol)` from `β = 0` |
+| `KernelRidge._solve_lms(K, y)` | Picks the default step, then runs `GradientDescent(lr, max_iter, tol)` on `lms_objective(K, y, alpha)` from `β = 0` |
 | `KernelRidge._check_fitted()` | `RuntimeError` before `fit` |
 
 ### Classes and data structures
@@ -187,4 +200,60 @@ the classifier base, and imports no other model file.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `lms_objective(K, y, alpha)`
+
+```python
+loss(β) = (½‖y − Kβ‖² + ½·λ·βᵀKβ) / n        # J(θ)/n at θ = Σ βᵢφ(x⁽ⁱ⁾)
+grad(β) = (Kβ + λβ − y) / n                  # β-coordinates of ∇θ J / n
+```
+
+Both close over `K` and `y`; `Kβ` is computed once per loss call. The
+`Objective` has no Hessian (the closed form is the second-order
+solution). `GradientDescent` steps `β ← β − lr·grad(β)`, which with
+`lr = α·n` is the notes' `β := β + α(y − Kβ − λβ)`: for `λ = 0`,
+equation 5.11 exactly.
+
+### `KernelRidge.fit`
+
+```python
+X, y = check_Xy(X, y)
+K = kernel_function(kernel, gamma, degree, coef0)(X)
+β = cholesky_solve(K, y, jitter=λ)          # "cholesky": (K + λI)β = y
+#   or GradientDescent(lr, max_iter, tol).minimize(lms_objective(K, y, λ), 0)
+```
+
+- **Closed form.** `core.numerics.cholesky_solve`'s `jitter` adds `λI`
+  before factorising, which is exactly the ridge, so no `K + λI` copy is
+  made here. A singular `K` with `λ = 0` makes `np.linalg.cholesky`
+  raise `LinAlgError`, turned into a `ValueError` that names `alpha` and
+  the LMS solver.
+- **LMS.** With `lr = None`, `L = λ_max(K) + λ` from `np.linalg.eigvalsh`
+  (the smoothness constant of `J` in `θ`, since `∇²J(θ) = ΦᵀΦ + λI` has
+  the same non-zero eigenvalues as `K + λI`) and `lr = n / L`, i.e.
+  `α = 1/L`, a step that guarantees a monotone loss. The eigenvalue costs
+  `O(n³)` like the closed form; it is there to make the default safe, and
+  a user who passes `lr` skips it.
+- The Gram matrix is a local; only `X_fit_` and `β` are kept.
+
+### `predict`
+
+`kernel_function(...)(X, X_fit_) @ dual_coef_`: the `(m, n)` cross-Gram
+matrix times `β`, equation 5.12 for all `m` rows at once.
+
+### What the tests show
+
+- `dual_coef_` and predictions match scikit-learn's `KernelRidge` to
+  `1e-8` for the linear, polynomial and RBF kernels.
+- With the degree-2 polynomial kernel the model equals `linear.Ridge`
+  (no intercept) on the notes' explicit features, and `Φᵀ` of the LMS
+  direction passes `gradcheck` against `∇θ J/n` to `1e-7`.
+- LMS from `β = 0` with the default step reaches the closed-form `β` to
+  `1e-6` relative and its loss never increases; with `λ = 0` (5.11) it
+  cuts the loss tenfold in 200 steps on the sine data.
+
+### Changes from the design
+
+- The objective builder is the public function `lms_objective` (entry
+  above) instead of living inside `_solve_lms`, so the gradient check
+  tests the `Objective` the solver uses directly. It is exported from
+  `mlfs.svm`.

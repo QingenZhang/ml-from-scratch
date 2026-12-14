@@ -72,7 +72,7 @@ The full plan, schedule and per-module checklist live in
 | 1 | Linear regression (`linear`) | code and figure done; gate pending | [double descent](experiments/linear_double_descent.png) | |
 | 2 | GLMs (`glm`) | code and figure done; gate pending | [GD vs Newton](experiments/glm_newton_vs_gd.png) | |
 | 3 | Generative classifiers (`generative`) | code and figure done; gate pending | [GDA vs logistic](experiments/generative_learning_curve.png) | |
-| 4 | Kernels and SVM (`svm`) | not started | | |
+| 4 | Kernels and SVM (`svm`) | code and figure done; gate pending | [SVM boundary over γ and C](experiments/svm_decision_boundary.png) | |
 | 5 | Neural network (`nn`) | not started | | |
 | 6 | Decision trees (`tree`) | not started | | |
 | 7 | Ensembles (`ensemble`) | not started | | |

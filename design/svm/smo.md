@@ -1,6 +1,6 @@
 # `mlfs/svm/smo.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 4, kernels and SVM
 Derivation: `notes/svm.md` (notes 6.5 Lagrange duality and KKT, 6.6 the
 dual, 6.7 the soft margin and its KKT conditions 6.16–6.18, 6.8 SMO;
@@ -277,4 +277,101 @@ eigenvalue, so the check can fail.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `dual_objective` and `u`
+
+`W(α) = Σα − ½ vᵀKv` with `v = α ⊙ y`. Its gradient is
+`∂W/∂αₖ = 1 − y⁽ᵏ⁾(K(α ⊙ y))ₖ = 1 − y⁽ᵏ⁾uₖ`, which is why the loops keep
+`u = K(α ⊙ y)` current rather than `α ⊙ y`: every quantity SMO needs
+(`Eₖ`, `Fₖ`, the KKT check, the final `b`) is a function of `u`, and a
+step changes `u` by two scaled columns of `K`, `O(n)`.
+
+### `take_step(i, j, alphas, y, K, u, C)`
+
+```python
+s = y[i]·y[j]
+L, H = segment of αᵢy⁽ⁱ⁾ + αⱼy⁽ʲ⁾ = ζ inside [0, C]²     # two cases on s
+if L >= H: return False
+η = max(Kᵢᵢ + Kⱼⱼ − 2Kᵢⱼ, 1e-12)
+αⱼ' = clip(αⱼ + y⁽ʲ⁾((uᵢ − y⁽ⁱ⁾) − (uⱼ − y⁽ʲ⁾))/η, L, H)
+αᵢ' = αᵢ + s(αⱼ − αⱼ')
+snap αᵢ', αⱼ' to 0 or C if within 1e-12·C
+if nothing moved: return False
+u += (αᵢ' − αᵢ)y⁽ⁱ⁾K[:, i] + (αⱼ' − αⱼ)y⁽ʲ⁾K[:, j]
+```
+
+- `Eᵢ − Eⱼ = (uᵢ − y⁽ⁱ⁾) − (uⱼ − y⁽ʲ⁾)`: `b` cancels, so the step needs
+  no threshold at all. Only the random rule's KKT test needs `b`.
+- **Why the snap.** The prototype stalled on the linear kernel: after a
+  clipped step `αᵢ' = αᵢ + s(αⱼ − αⱼ')` came out as `0.9999999999999999`
+  for `C = 1`, so the example stayed in `I_up` ("can still go up"), was
+  chosen again, and its feasible segment had length `1e-16`. The loop
+  then spent `max_iter` steps doing nothing. Setting values within
+  `1e-12·C` of a bound to the bound removes that. (LIBSVM does the same
+  by assigning the bound exactly when it clips.)
+- `η` floored at `1e-12`: for identical inputs `η = 0` and `W` is linear
+  along the segment, so a huge unclipped step clipped to `L` or `H` is
+  the right answer.
+
+### `_smo_max_violating`
+
+```python
+for it in range(max_iter):
+    F = u − y
+    up, low = _up_low(alphas, y, C)
+    i = argmin F over I_up;  j = argmax F over I_low
+    if F[j] − F[i] ≤ 2·tol: converged
+    take_step(i, j, ...)
+```
+
+`F` and the masks are recomputed each step in `O(n)` vectorised work;
+there is no error cache to maintain. For the chosen pair
+`Fᵢ < Fⱼ`, the step direction is `Δαⱼ ∝ −y⁽ʲ⁾`, `Δαᵢ ∝ y⁽ⁱ⁾`, exactly the
+directions membership of `I_low` and `I_up` allows, so the step is
+strictly positive unless the segment is degenerate; a failed step returns
+`converged = False` rather than looping.
+
+### `_smo_random`
+
+The simplified SMO of the CS229 handout: sweep `i`; test the KKT
+condition with the current `b`; random `j ≠ i`
+(`j = integers(n − 1)`, then `j += j ≥ i`); skip if `η ≤ 0`; take the
+step; update `b` with Platt's `b₁`/`b₂` rule; count the step as a change
+only if `αⱼ` moved by at least `1e-5`. It stops after `max_passes`
+sweeps in a row without a change, or after `max_iter` sweeps.
+
+### `_intercept` and `fit`
+
+`_intercept` averages `y⁽ᵏ⁾ − uₖ` over free support vectors (6.18 says
+each equals `b`), falling back to the midpoint `−(max_{I_low}F +
+min_{I_up}F)/2`. `fit` stores `support_ = flatnonzero(α > 0)` (exact,
+thanks to the snap), `dual_coef_ = αy` on those, and the rest of the
+fields; `coef_` is the property `dual_coef_ @ support_vectors_` (6.10).
+`_decision` evaluates the kernel against the support vectors only
+(6.15).
+
+### What the tests show
+
+- Against `sklearn.svm.SVC` with `tol = 1e-8`: the same support-vector
+  sets for RBF (`C = 0.5` and `10`), polynomial and linear kernels;
+  `alphas_` within about `1e-7` (`C = 0.5`) to `1e-5` (`C = 10`); `w`
+  within `4e-7` for the linear kernel; `intercept_` within `1e-7`. A few
+  hundred pair steps on 200 to 400 examples.
+- KKT conditions 6.16–6.18 hold to `2·tol` on the training data; the
+  primal (from `hinge_objective`) equals `W(α)` to `1e-6` for the linear
+  kernel (strong duality); with `C = 1e6` on separable data `b` is
+  equation 6.13.
+- Refitting on the support vectors alone gives the same decision
+  function.
+- The random rule ends within `2e-4` of the optimal `W` and agrees on
+  99.5 to 100% of training predictions, in a few hundred sweeps.
+
+### Changes from the design
+
+- The random rule also stops after `max_iter` sweeps (the design gave it
+  only `max_passes`), so it cannot run forever when `tol` is too tight
+  to reach; `n_iter_` counts sweeps for it.
+- The `take_step` gradient check starts from a perturbed optimum and
+  steps between free support vectors: from `α = 0` (as first written)
+  almost every step was clipped, so the "derivative is zero after an
+  unclipped step" check ran on almost no steps. The test now requires at
+  least 15 unclipped steps out of 20.

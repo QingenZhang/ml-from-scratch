@@ -1,6 +1,6 @@
 # `mlfs/svm/pegasos.py` (optional)
 
-Status: Design
+Status: Walkthrough done
 Module: 4, kernels and SVM
 Derivation: `notes/svm.md` (notes 6.7 gives the soft-margin primal; the
 Pegasos algorithm itself is not in the notes: Shalev-Shwartz, Singer,
@@ -163,4 +163,62 @@ other model package.
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `PegasosSVM._run`
+
+```python
+batches = default_rng(seed).integers(n, size=(T, k))      # all draws up front
+w, b = 0, 0
+for t in 1..T:
+    _, g_w, g_b = hinge_objective(X[A_t], y[A_t], w, b, λ)
+    η = 1 / (λ t)
+    w, b = w − η g_w, b − η g_b
+    if project and ‖w‖ > 1/√λ: w *= (1/√λ) / ‖w‖
+    if average and t > T/2: accumulate w, b
+    if t is the end of an epoch: record J on the full data
+```
+
+- **One subgradient function.** The step uses `svm.base.hinge_objective`
+  on the minibatch, the same function the tests gradient-check and use to
+  compare with scikit-learn, so the update and the objective cannot
+  drift apart. `w − η(λw − (1/k)Σ yx)` is the paper's
+  `(1 − ηλ)w + (η/k)Σ yx`.
+- **`t = 1`.** `η₁ = 1/λ`, so the first step from `w = 0` is
+  `(1/(λk)) Σ yᵢxᵢ` over the batch: the decay term `(1 − η₁λ)w` is zero
+  whatever `w` was. That is why Pegasos needs no initial step size.
+- **Projection** rescales `w` onto the ball of radius `1/√λ`; `b` is not
+  projected.
+- **Averaging** keeps running sums over the second half of the run
+  (`t > T // 2`); the history then reports the running average once it
+  exists.
+- All minibatch indices are drawn in one call, so a run is reproducible
+  from `seed` and the loop body has no RNG calls.
+
+### `fit` and `objective`
+
+`fit` checks `X`, encodes `y` to `±1` through the base, runs `_run` and
+stores the results. `objective(X, y)` maps `y` with `lookup_labels`
+(an unseen label raises) to `±1` and returns `hinge_objective`'s value.
+
+### What the tests show
+
+On `svm_linear_data` (`n = 400`, `C = 0.25`, so `λ = 0.01`):
+
+| Epochs | Average | Objective gap to scikit-learn | max ‖w − w*‖ |
+|---|---|---|---|
+| 5 | no | 1.0% | 0.17 |
+| 5 | yes | 4.8% | 0.11 |
+| 100 | no | 0.31% | 0.03 |
+| 100 | yes | 0.15% | 0.03 |
+
+Training predictions agree with `SVC(kernel="linear")` on 99.5% (last
+iterate) to 100% (average) of points after 100 epochs. Averaging is
+worse after 5 epochs because the average still contains the early,
+large-step iterates; it overtakes by 100. The unpenalised `b` converged
+without trouble on standardised data.
+
+### Changes from the design
+
+- The one-step test runs from `w = 0` with `n_epochs = 1` and
+  `batch_size = n` (a single step), rather than from an arbitrary
+  `(w, b)`: `fit` always starts at zero, and from zero the step also has
+  the closed form checked in the same test.

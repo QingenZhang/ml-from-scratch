@@ -1,6 +1,6 @@
 # `mlfs/svm/base.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 4, kernels and SVM
 Derivation: `notes/svm.md` (notes 6.2: the `y ∈ {−1, 1}` notation and
 `h(x) = g(wᵀx + b)`; 6.7: the soft-margin primal)
@@ -187,4 +187,54 @@ fixed linear function:
 
 ## Code walkthrough
 
-*Added after implementation.*
+### `kernel_function`
+
+```python
+if callable(kernel): return kernel
+given = {"gamma": gamma, "degree": degree, "coef0": coef0}
+return make_kernel(kernel, **{name: given[name] for name in _KERNEL_PARAMS[kernel]})
+```
+
+`_KERNEL_PARAMS` lists the keyword arguments each `core.kernels` function
+accepts, so `"linear"` gets none (passing `gamma` to `linear_kernel`
+would be a `TypeError`) and the models can store all four
+scikit-learn-style arguments without caring which kernel is in use. An
+unknown name fails here, at construction time in the models, rather than
+at the first `fit`.
+
+### `hinge_objective`
+
+```python
+margins = y * (X @ w + b)              # functional margins (6.3)
+active  = margins < 1.0                # examples with positive hinge loss
+J       = ½·alpha·w·w + Σ(1 − margins[active]) / n
+grad_w  = alpha·w − (y[active] @ X[active]) / n
+grad_b  = −Σ y[active] / n
+```
+
+One pass, no loop over examples. `active` is a strict `<`, which is what
+puts the kink (margin exactly 1) on the zero side of the subgradient.
+`y[active] @ X[active]` is `Σ yᵢxᵢ` over the active rows as a single
+matrix-vector product.
+
+### `MarginClassifier`
+
+- `_encode(y, n_rows)` uses `core.validation.encode_labels`, so
+  `classes_` is sorted, and returns `np.where(idx == 1, 1.0, -1.0)`: the
+  notes' `y⁽ⁱ⁾ ∈ {−1, 1}`.
+- `decision_function` is `_decision(_prepare(X))`; `_prepare` checks the
+  model is fitted and the width of `X`.
+- `predict` computes the scores first and only then indexes `classes_`,
+  so an unfitted model raises `RuntimeError` (the behaviour test caught
+  the first version, which indexed `classes_` first and raised
+  `AttributeError`: the same slip as Module 3's base). `scores > 0` makes
+  a tie go to `classes_[0]`.
+- `score` runs `lookup_labels` before predicting so an unseen label
+  raises instead of counting as an error.
+
+### Changes from the design
+
+- `predict` evaluates the scores before touching `classes_` (above).
+- Otherwise as designed. `kernel_function` was moved here during the
+  design review rather than being duplicated in `kernel_ridge.py` and
+  `smo.py`.

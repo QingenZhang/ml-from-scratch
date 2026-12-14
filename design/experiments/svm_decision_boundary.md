@@ -1,6 +1,6 @@
 # `experiments/svm_decision_boundary.py`
 
-Status: Design
+Status: Walkthrough done
 Module: 4, kernels and SVM (the module's experiment, step 5)
 Derivation: notes 5.4 (the Gaussian kernel as a similarity), 6.7 (the
 role of `C`), 6.6 (support vectors)
@@ -126,4 +126,39 @@ Command line: `python experiments/svm_decision_boundary.py [--out PATH]
 
 ## Code walkthrough
 
-*Added after implementation.*
+`ring_data` alternates the classes (`y = arange(n) % 2`), draws radii
+and angles, adds Gaussian noise and flips 5% of labels. `fit_grid` is a
+double loop over `γ` and `C` that fits `svm.SVC` with the default
+`tol = 1e-3` (the notes' suggested range) and records support-vector
+counts and errors. `plot` evaluates `decision_function` once per panel on
+a 200 × 200 grid and draws the shaded regions (`contourf` of `f > 0`), the
+three level sets `f = −1, 0, 1` (`contour`), the points and ringed
+support vectors. The whole script runs in about a second.
+
+### Results (seed 0)
+
+| γ | C | SVs | Train error | Test error |
+|---|---|---|---|---|
+| 0.1 | 0.1 | 196 | 0.160 | 0.162 |
+| 0.1 | 1 | 93 | 0.070 | 0.079 |
+| 0.1 | 100 | 49 | 0.065 | 0.082 |
+| 1 | 0.1 | 119 | 0.090 | 0.092 |
+| 1 | 1 | 63 | 0.070 | 0.083 |
+| 1 | 100 | 44 | 0.035 | 0.118 |
+| 10 | 0.1 | 196 | 0.165 | 0.203 |
+| 10 | 1 | 133 | 0.035 | 0.109 |
+| 10 | 100 | 111 | 0.010 | 0.149 |
+
+Two corners hold almost every point as a support vector, for opposite
+reasons: at `γ = 0.1, C = 0.1` the margin is wider than the data, and at
+`γ = 10, C = 0.1` the kernel is so narrow that `|f| < 1` almost
+everywhere, so every point is inside the margin. At `γ = 10, C = 100`
+the training error is 1% and the test error 15%, the overfitting corner.
+The best test error is at moderate settings (`γ = 0.1, C = 1`). The
+`γ = 0.1, C = 100` panel also shows a spurious class-0 region in the far
+corner, where there is no data and the boundary is extrapolating.
+
+### Changes from the design
+
+None. The figure is
+[`experiments/svm_decision_boundary.png`](../../experiments/svm_decision_boundary.png).
